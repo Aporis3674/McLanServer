@@ -1,0 +1,16 @@
+servers/
+cache/
+logs/
+settings-history/
+world-manager/
+*.log
+*.zip
+*.part
+*.exe
+*.lock
+*.json
+!locales.json
+*key*.txt
+.env*
+*.bak
+*.tmp
