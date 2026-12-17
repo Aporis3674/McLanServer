@@ -1388,6 +1388,64 @@ function Install-Fabric($mc, $dir, $lv) {
     return $lv
 }
 
+function Install-PackFabricApi($dir,$mc,$loaderVersion) {
+    $mods=Join-Path $dir $Config.ModsDir
+    $installed=@{}
+    $rules=@(foreach($jar in Get-ChildItem -LiteralPath $mods -File -Filter '*.jar'){
+        $zip=[IO.Compression.ZipFile]::OpenRead($jar.FullName)
+        try {
+            if(!$zip.GetEntry('fabric.mod.json')){continue}
+            $meta=Read-ModRules $zip
+            foreach($id in @($meta.Versions.Keys)+@($meta.Provided.Keys)){$installed[$id]=$true}
+            foreach($rule in $meta.Rules){
+                if($rule.Format -eq 'fabric' -and $rule.Kind -in 'depends','breaks' -and
+                    $rule.Target -match '^(fabric|fabric-api|fabric-api-base|fabric-[a-z0-9-]+-v\d+)$'){$rule}
+            }
+        } finally {$zip.Dispose()}
+    })
+    if($installed['fabric-api'] -or $installed['fabric']){return}
+    $missing=@($rules | Where-Object {$_.Kind -eq 'depends' -and !$installed[$_.Target]})
+    if(!$missing.Count){return}
+    Write-Host "Checking required Fabric API for Minecraft $mc..."
+    $g=[uri]::EscapeDataString("[""$mc""]")
+    $l=[uri]::EscapeDataString('["fabric"]')
+    $builds=Get-JsonCached "$MR/project/fabric-api/version?game_versions=$g&loaders=$l" 30
+    foreach($build in ($builds | Where-Object {$_.version_type -eq 'release' -and $_.server_side -ne 'unsupported'} | Sort-Object date_published -Descending)){
+        $file=$build.files | Where-Object {$_.primary -and $_.filename -match '^[a-z0-9_+.-]+\.jar$'} | Select-Object -First 1
+        if(!$file -or $file.hashes.sha1 -notmatch '^[a-f0-9]{40}$'){continue}
+        $tmp=Join-Path $mods ('.api-'+[guid]::NewGuid().ToString('N')+'.part')
+        try {
+            Save-ValidatedZipFromUrl $file.url $file.hashes.sha1 $tmp $file.url | Out-Null
+            $zip=[IO.Compression.ZipFile]::OpenRead($tmp)
+            try {$api=Read-ModRules $zip} finally {$zip.Dispose()}
+            if(!$api.Versions['fabric-api'] -and !$api.Versions['fabric']){continue}
+            $candidate=$api.Provided.Clone()
+            foreach($id in $api.Versions.Keys){$candidate[$id]=$api.Versions[$id]}
+            $compatible=$true
+            foreach($r in $rules){
+                if($installed[$r.Target]){continue}
+                if(!$candidate[$r.Target]){
+                    if($r.Kind -eq 'depends'){$compatible=$false}
+                    continue
+                }
+                $hit=Test-ModRange $candidate[$r.Target] $r.Range
+                if($null -eq $hit -or $hit -ne ($r.Kind -eq 'depends')){$compatible=$false;break}
+            }
+            foreach($r in $api.Rules){
+                if($r.Target -ne 'fabricloader' -or $r.Kind -notin 'depends','breaks'){continue}
+                $hit=Test-ModRange $loaderVersion $r.Range
+                if($null -eq $hit -or $hit -ne ($r.Kind -eq 'depends')){$compatible=$false;break}
+            }
+            if(!$compatible){continue}
+            [IO.File]::Move($tmp,(Join-Path $mods $file.filename))
+            Write-Host "Installed required Fabric API: $($file.filename)"
+            return
+        } finally {if([IO.File]::Exists($tmp)){[IO.File]::Delete($tmp)}}
+    }
+    throw "No compatible Fabric API release for Minecraft $mc / Fabric Loader $loaderVersion. Required: $($missing.Target -join ', ')"
+}
+
+
 function Install-FabricApi($mc, $dir) {
     try {
         $g = [uri]::EscapeDataString("[`"$mc`"]")
@@ -2733,6 +2791,7 @@ function Install-ModpackServer($archive,[switch]$StageOnly) {
             $failed | Select-Object -First 20 | ForEach-Object { Write-Host "    - $_" -ForegroundColor DarkGray }
             throw 'Incomplete modpack. Fix failed downloads before starting.'
         }
+        if ($info.Loader -eq "fabric") { Install-PackFabricApi $dir $info.Mc $lv }
         Complete-Server $dir $info.Loader $info.Mc $lv $s ([ordered]@{ pack = $info.Name; packSource = $info.Kind })
         if($script:packRef.path -eq $archive){
            Update-ServerJson $dir @{packIcon=$script:packRef.icon;packProject=$script:packRef.id;packRelease=$script:packRef.version;packLabel=$script:packRef.label}
