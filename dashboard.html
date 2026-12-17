@@ -471,7 +471,9 @@ function updateAdmin(t){
 }
 
 function taskView(){
- const t=state.task,p=t.prompt,key=p?p.id:t.running?'running':t.busy?'working':'finished';
+ const t=state.task,p=t.prompt,key=p?p.id:t.running?'running':t.issue?'issue':'idle';
+ if(!p&&!t.running&&!t.issue){if(modal.open&&['working','finished','idle'].includes(openKey))hide();return}
+ if(t.busy&&!p&&!t.running){if(modal.open&&openKey==='working')hide();return}
  if(openKey!=key||(t.running&&!p&&instance!==t.instance)){
   openKey=key;if(key=='running'){instance=t.instance;historyData=[];sampled=0}
   if(p)return ask(p,t);
@@ -519,7 +521,7 @@ async function api(op='state',args={}){
   render(failures>0);failures=0;
   const t=state.task;
   if(op=='refresh')notice('Library refreshed');
-  if(t.prompt||op=='begin'||op=='answer'||(prev.busy&&!t.busy)||['working','running'].includes(openKey))taskView();
+  if(t.prompt||t.running||t.issue||op=='begin'||op=='answer'||(prev.busy&&!t.busy))taskView();
  }catch(e){
   if(id==serial&&(++failures>1||!poll||!token)){
    $('#status').textContent='Disconnected';notice('Reopen the link printed in the launcher window.');
