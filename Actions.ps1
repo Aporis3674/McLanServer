@@ -77,6 +77,7 @@ try {
         'library' {Start-Process $ServersDir}
         'folder' {Start-Process $dir}
         'play' {Start-McServer $dir}
+        'importserver' {Import-ExistingServer}
         'mods' { Guard-World $dir; if ($kind -eq 'plugins') { Add-Plugins $dir $cfg.mc; Apply-ResourcePack $dir } elseif ($kind -eq 'mods') { Add-Mods $dir $cfg.mc $cfg.loader } else { Add-Datapacks $dir $cfg.mc;$null=Apply-ResourcePack $dir } }
         'installed' {Show-InstalledMenu $dir $kind}
         'verify' {Test-ModFolder $dir -Full; Push-Line 'Validation complete.'}

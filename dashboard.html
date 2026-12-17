@@ -364,8 +364,29 @@ dialog#modal.drawer[open]{margin-block:0;margin-inline:auto 0;inset-inline:0}
   ::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--hint) 70%,var(--card));border-width:2px}
  }
 }
+
+/* Workspace screens stay inside the application window. */
+dialog.flow[open]{position:fixed;inset:0!important;margin:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;padding:clamp(20px,3vw,44px)!important;background:radial-gradient(circle at 85% 5%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 36%),var(--bg);overflow:auto;overscroll-behavior:contain}
+dialog.flow>.between:first-child{position:sticky;top:-12px;z-index:4;background:var(--bg);padding:12px 0 20px;border-bottom:1px solid var(--stroke);margin-bottom:22px}
+dialog.flow h2{font-size:clamp(28px,3vw,42px)}
+dialog.flow .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-content:start;gap:14px;max-height:none;overflow:visible;margin:18px auto;max-width:1380px}
+dialog.flow .options button{min-height:94px;background:var(--card);border:1px solid var(--stroke);border-radius:calc(var(--curve) + 6px);padding:17px;text-align:start;transition:transform .2s,border-color .2s,background .2s}
+dialog.flow .options button:hover,.typeCard:hover{transform:translateY(-3px);border-color:var(--hint);background:var(--layer)}
+dialog.flow .options button svg{width:23px;height:23px;color:var(--hint)}
+dialog.flow .options button span{min-width:0}
+dialog.flow .options button.catalog .art{width:54px;height:54px}
+dialog.flow form{max-width:1020px;margin:20px auto;background:var(--card);padding:clamp(18px,3vw,32px);border:1px solid var(--stroke);border-radius:var(--curve)}
+dialog.flow .flowLead{font-size:16px;color:var(--muted);margin:12px 0 26px}
+.typeGallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;max-width:1390px;margin:0 auto}
+.typeCard{min-height:218px;display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:10px;padding:25px;border-radius:calc(var(--curve) + 10px);background:linear-gradient(140deg,color-mix(in srgb,var(--typeTint) 16%,var(--card)),var(--card) 60%);border:1px solid color-mix(in srgb,var(--typeTint) 28%,var(--stroke));transition:transform .2s,border-color .2s,background .2s}
+.typeCard .cube{width:64px;height:64px;filter:drop-shadow(0 10px 12px #0007)}
+.typeCard strong{font-size:21px}.typeCard small{font-size:14px}.typeCard>span{margin-inline-start:auto;color:var(--typeTint)}
+.flowSteps{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:0;list-style:none;color:var(--muted)}.flowSteps li{border:1px solid var(--stroke);border-radius:25px;padding:7px 15px}.flowSteps li.current{color:var(--hint);background:var(--layer);border-color:var(--hint)}
+.manageGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;max-width:1350px;margin:20px auto}.manageGrid button{min-height:108px;justify-content:flex-start;padding:20px;background:var(--card);border:1px solid var(--stroke);border-radius:calc(var(--curve) + 6px);font-size:16px}.manageGrid button svg{width:27px;height:27px;color:var(--hint)}.manageGrid button.primary{background:var(--accent);color:var(--ink)}.manageGrid button.primary svg{color:var(--ink)}.manageGrid button:nth-child(4n+2) svg{color:#87bdff}.manageGrid button:nth-child(4n+3) svg{color:#d7aaff}.manageGrid button:nth-child(4n+4) svg{color:#ffbf83}.manageGrid button.danger{color:#ffacb1}.manageGrid button:hover{transform:translateY(-3px);border-color:var(--hint)}
+@media(max-width:700px){dialog.flow[open]{padding:14px!important}.typeCard{min-height:175px}.manageGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.manageGrid button{min-height:96px;padding:12px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.typeCard,.manageGrid button,dialog.flow .options button{transition:none}}
 </style></head>
-<body><header><div id="top"><div class="brand"><img alt="" width="36" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBhcmlhLWxhYmVsPSJNaW5lY3JhZnQiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiBpZD0ibWluZWNyYWZ0Ij48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzExMSIgcng9IjE1JSI+PC9yZWN0PjxnIGlkPSJhIiB0cmFuc2Zvcm09Im1hdHJpeCgxOSAxMSAwIDIyIDc2IDE0MikiPjxwYXRoIGZpbGw9IiM0MzIiIGQ9Ik0uNS41aDl2OWgtOSI+PC9wYXRoPjxwYXRoIHN0cm9rZT0iIzg2NCIgZD0iTTIgOHYxaDJWOGg1VjcgSDdWNSI+PC9wYXRoPjxwYXRoIHN0cm9rZT0iIzY0MyIgZD0iTTEgNXpNMiA5ek0xIDhWN2gyVjZoMU01IDloMlY4SDZWNE03IDZoMXYxTTkgOXpNOSA0djEiPjwvcGF0aD48cGF0aCBzdHJva2U9IiNhNzUiIGQ9Ik0xIDdoMU00IDdoMU05IDZ6Ij48L3BhdGg+PHBhdGggc3Ryb2tlPSIjNTU1IiBkPSJNNSA1eiI+PC9wYXRoPjxwYXRoIHN0cm9rZT0iIzU5MyIgZD0iTTQgNFYxaDR2Mkg3VjJINHYxSDJ2MSI+PC9wYXRoPjxwYXRoIHN0cm9rZT0iIzZhNCIgZD0iTTIgMWgxTTYgMXpNNyAyek05IDF2MSI+PC9wYXRoPjxwYXRoIHN0cm9rZT0iIzdjNSIgZD0iTTUgM3pNMyAyaDEiPjwvcGF0aD48cGF0aCBzdHJva2U9IiM5YzYiIGQ9Ik0xIDF2MWgxTTggMXoiPjwvcGF0aD48L2c+PHVzZSB4bGluazpocmVmPSIjYSIgb3BhY2l0eT0iLjUiIHRyYW5zZm9ybT0ibWF0cml4KC0xIDAgMCAxIDUxMyAwKSIgZmlsbD0ibm9uZSI+PC91c2U+PGcgdHJhbnNmb3JtPSJtYXRyaXgoLTE5IDExIC0xOSAtMTEgNDQ3IDE1OSkiPjxwYXRoIGZpbGw9IiM3YjQiIGQ9Ik0uNS41aDl2OWgtOSI+PC9wYXRoPjxwYXRoIHN0cm9rZT0iIzhjNSIgZD0iTTEgMXpNMyAxek00IDd6TTMgNHYySDF2MmgzdjFoMlY3TTIgM2g0VjFINXYxaDNNNyA0djFINE05IDR2Mkg4djMiIGZpbGw9Im5vbmUiPjwvcGF0aD48cGF0aCBzdHJva2U9IiNhZDciIGQ9Ik0xIDN2Mk0xIDd6TTEgOXpNMyAzek00IDR6TTUgMXpNNSAzek01IDV2MU01IDh2MU03IDJ2MU04IDdoMSIgZmlsbD0ibm9uZSI+PC9wYXRoPjwvZz48L3N2Zz4="><span>McLan<b>Server</b></span></div><nav id="nav"></nav>
+<body><header><div id="top"><div class="brand"><img alt="" width="36" height="38" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAANr0lEQVR42u2dT4xeZRWH3wsfibaVNunYLiggaIWSKZJUrRlMMKkkbiwmhJ0JcWvcwJqwIC7cmQhhZ0zXiEnrQhNpYoU2Vi0R21D+CAjCgmFqKNLSpODnor1fv/nm/r/vn3Pe8zwbOjNlpvPN/J57zrnv+17nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAGv119fMqrYJeCl4Dgl3x/xxP8PiAAsH7FRwQIAAwE/9g/zsz+fN/dy4gAAYC14C+CCBAAGAw+IkAAQPARAQIAgo8IEAAQfESAAIDgIwIEAAQfESAAIPiIAAEAwUcECADihV568LuIABkgAMg8+IgAAUDmZT7tAQIAgo8IEAAQfESAAIDgIwIEAAQfESAAIPiIAAEQfIKPCBAAwc/2+3377Ysb3nfrrZsQAQIg+Bau+LEEgAgQAMFHAIgAARB8BIAIEADBVyuAENJABAiA4FM1IAIEQPDHhjF0SR+jbUAECIDgCxVATBABAiD4hgWACBCAqOBv/cK2xo+f/++H/DAQAQLI9YrvSwB1V+4crtbOOXfPri9veN/f330DEQRgQvD9Bz/0LzCMo/xZz4ug/J2wJoKC4Pu/4tcJgAqg//f2wL17g4vUckUwIfhARWC3IpgQ/Hgw5Gvm1OnzbunGGxABLYDu4DMDqH8dml6TKgGsfXTZ7du7Ncm/30JrUBB8uSzODLRVEHUCOHz8dOP/t/bR5XVvpxKABREUOYY+lx7fqgCkDjNzfMjJhOADDJ8RaJ8TFDkEP9fQa68AFumy9FhyBZBje1AQfASQUgC5rF7UKoKC4AMCsCuCguADArArgoLgQ1vrUQWLmvIQQUHwAQHYFUFB8GGIAJBCHiIoCD4gALsiKAi+HU6dPr/hfVXLbBGAbBHc//SB6R9+fNRLdicEf/iVUNovfNvmm1OnX/QS5KGCSPkzkyqnPjsQ73/6wNT315/kEvyqq1vdFQ5Akwh+8evjwb5uMAHsXlmeOufcoz/4zex9DzzxVX7SGUCpH14Ehx9/bcPHvvTDnXoE0NTvaOn5U/6iU9HYngkcdq9F+XqTlN+kTxEQjPZDR3iN5Ac/NlEF8NIjx9zXfn6f2ooAqNpiBD9kz5+8AnjpkWPOOYcIgCt+wuAnbQEQARD8a/zs0JUsbNo8sSOAZ+4o3EOvThtFYFkG9Ov59/dl8FOS9EiwZ+64ss6hTgRUBUDwMxZAkwhoDyDHMl8aog4FnRcBcwIg+MYEgAigjsXThCSdJKQx+KIFgAiAKz4CmHHyu59z+5+7NHsbEQDBNySAUgLOOUQgDG3bb7UH39c5AOoEgAhsk7Lnl3LF9x1+lQJABLao2xVZEnLBVN1y3YsXPs3m9Z1o/wYQAYLwLQEp6/QRwAARzMsgRxG0HfvVtiXYNzn1+paCn50AmqoC9htspO5Bnbk+qadP6GMH/87fX5HoOw8uIYDYIsihKvjl716M1hfHZt/erZ1PM9YW/PnwUwEkEAFzAntVRt1EP/ZW3NTBFymAh16dzlb/xRCBxjmBrx4/VAjrQi+x1Ne6eCfrCqBc9htDBF3nBNIrgtzPDhjz/RF8pS1ADBF0nRPQGoTH9/1+rcG/5dk155xz/2IGcE0EJ29ONydABMNbixTtgJTglz3+K9/b1jv8VAAJQQRhZGCpx5cy4EMAiCB7qoL/2JNHnXPObblxQvBzFcD+5y6tG+blKIKmVX+xV/yFxkePXwYfFAjAx5CvDGUsEWjfbxDrvnxT71/1tRa3FDctL9YYfMmVQfIKQJMI2Hgks9SPRTmk6zPYk94WiGkBShFobAsQQd7Bnw8/LQAMFkFfGWjt88e2FHXr9Ak+AhBZGXQVQeqqQPpOv3tu2yUm+FYwUwHEmBOUn/vjS5+5Ay9cXicC2oN+wSf0CCBIeGMNDI9++wbnnJuJgDmBzP5+6F58jff81VcAvkUQY2CICGQGf0yIcwm/2hZgvtfWAiLQH3xaACOzgpCVgUURsGoPAaisMGKI4D8ffJrto88IPgJQPycILQLn8nsGYurgf/3Ex865fiv2nMv/nr+pCkDjwFC7CCRc8cvw98Vi+E20ABoHhtpEoDn4tACACDwGn/P2EIAZYrcGpQxSPuikbp0+wUcAJucEMc8kWKwKYu430Bp87vkjADMiCNEeSCnzyx7/bytbCD8CCCuCsZ+jvMeveU4gqb9nwIcAIJIIJD0hl+AjgGw48MLlKJXBUBFYfDQ2IIDoEnDORRPB/DFrbXcONAWfygABJJsP+BjyxRLBYjWwKIKnDj47e/9PjjwYPfhDBnuE3y/X8RL0F4Gv1YXzOwJDi2Dx1OX5OwcprvoEmQogi4pAE1UVAeU7FQAII3RAqyoCQAAgTAIpr9RACwAje3sfQz4fT06KSbn6rs9gj9aACiBbEfga9GmoBoYuvSX8VAAmKoJcYc09FQAknBUAIADjEkAEQAug+AruY8gnbWBIb48AzLFvz47Wv3Pq7GpwEfiUQHlgZp9TdiWF/+al5uXb/167hACgf7irguwjvDt3bLyF9v5qmkBZOC13URCWhIAAwGzwgSGgyXkDABVAIEK0BT7nBGM/h8Z7/nUlfdtsYMxcQUs7gQAUX8nHiuB5A+HXHE4EIICD37m99mM37bwyrDvyxze9fs2uAz9Kevm882Hzz/KWbVuS/vuYAQBQAcA8VbfhABAAADjnus8PUpf4CGAkJ19eHd2rp6DvoFDqff9v3bm98v1/fuWcl88z9PNRAYAKtB0okhtVQ0BJVQECqGDX9k2NH/d1r7/pDoPvOwvcMQAEkJC/vHWulwC0kMuCGAQAoyk3C5XrA5rC/tiv/soL1gFfvXmqHp8hoIIr8Tdv207SjFFXuTRVKl2qHW2VDhUAQAVtdw3eW7tAC5ArITf0tLUB2qoRensEoAopAaPtQFwIIAFdlvkOXeBTVg4xKoiqWQaiAQTQQt09/nfPXeS3wRhNQ735Hj/naoEZAIgPJuU6AgBKe0AA46HUBzAsAMk7+GB8/96nXWj6u/PrAG5a2jz7c267BmkBMqXtASWx1joMoS3EYw7zhPVwJBgALYA92nbi+d6OC7qwckAIFQAAFQD4rB4kVBCSe/zQMwJAAI1LZbmHDr5p2z0otbUwWwHQ4wMYFUCMx3wDIACqBwAEAJA7Wm8bqhFA3VCvbqBX9/62FXIAVACgkjq5MeMABEAYADbASkAAKgBwrv68QLYQh6fqGXpVpHrQRpeFPhoHgWoEwOq9dnEtHnaCuIAKAMADXR4E0nZOgcQ9DAgAvJbCVrbRUgFkSMySucvzCbr+myj1IWsBLC4CYh6QH9KfoosAADIp8Zt69bo+fexTgxGAIJrK7/13dVsqzIYg6CIHBACVbYy7+vZPf/SNZtHQ34N1AdDzD69uGBACFUAA5s8FpB2Ii9bjtxCAAk6+vNp45exyIGifKgZ50LMjgMhQFsukaT+AxtuE83cH5h8vJqlSoQLoifQrdp3cmk5Jds65Dz75zDnn3Bc/f734MCEkBNAJFhDlyXtrFyjjEQBIZXFIl3oYJ2H/QrmZSJq4EACIgeXAmQvg0Fvn3MPKynDaCPrsoQy92v/p6jwmywrg0NVAPUyQolIlruffWJv9Werwb2yYulAOGI//c63y4/d+ZSlK+R4z+MEF8PqJM4Vzzu1eWZ4OEUHb8d1dDvfkah0WLZtg2nr81N9HW/DLLKmrAOrCr6kiQCL96XJ6TgwRSb9T0PWKv3tleRpKAkEF0FYF+BJBl8M1WPwjE4uDvz6lfsirf7QZwBARgHxyuxdf9voWgl9SpHihu4igpEtFILEC6LJnIPWqwvkh4K7N/a8F0u73c8UXWgGkag2aAjkmfDxeHLQHP6kAfIug09X9Lv0PBc111rG4FkD7XEBD8EUIIGVFAGA5+KIEgAiA4KehkPzC+h4W0gKsZ+wQUDNNG4S6DjM1B19kBeCjImiSQd2eeC2LfaT2910f7FmFtn6/73JdqcFXIYCSPVf/e7bj36c9AIKfkQAQASU5wUcAo0WwR9n3OXZDVFXLk6rdodRHAIM50vLiHlxZnnaRwdmWGQHYCHdTVZHDYC/7CmBsVSC1NWi74kumbRAoXRLWgp+VAKoqhFzWEoxZZsxWZoJvpgLIsSKQwOJe+1A7AGMP+qwHX6wADnZc/NM2F1j8OKsLgeAbqgDqfpiSRaB5VyE9PgJABBmi/dAPgt9M4Yxjeb+BlL0AIQ4WIfhUAFQE9PgEHwHoFoGk1XwEnxaA1iByaxBSADlsByb4VAC0BlzxCT4VgI2KwCcaKwCCjwAQgUEBEHwEgAgMCoDgIwBEYFAABB8BIAKDAiD4CAARGBQAwUcAiMCgAAg+AkAEiUSQUgAEHwEggsQiSCEAgo8AEIEQEcQUAMFHADBQBKFkEFoAVo7WRgCgUgShBEDwEQAoEIFvARB8BACKROBLAAQfAUBiGQwRwVgBMNhDAKBYBEMFQPARAGQggr4CIPgIADISQVcBEHwEABmKoE0ABB8BQMYiqBMAwUcAYEAEiwIg+AgADIng9v9d+2tvXlcQfAQAlkTQRwAEHwFAZiLoIgCCjwAgUxE0CYDgIwAwIILXT5wpFt/mFQIwJIK+G5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgOP8HjT6MHF2wnaAAAAAASUVORK5CYII="><span>McLan<b>Server</b></span></div><nav id="nav"></nav>
 <div class="controls"><div id="status"></div><button class="icon" id="appearance" data-act="custom" aria-label="Appearance" title="Appearance"></button>
 <details id="settings"><summary aria-label="Settings" title="Settings"></summary><div id="bottom"></div></details></div>
 </div></header>
@@ -563,7 +584,7 @@ function landscape(){
  paint(0);observer.observe(canvas);document.addEventListener('visibilitychange',run);
  stopScene=()=>{dialogObserver.disconnect();visible=false;clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',run)}
 }
-const types={vanilla:['Vanilla','Classic survival','#9ad969','#7e503e','#53353d'],fabric:['Fabric','Lightweight mods','#f8dbac','#b48969','#79576b'],forge:['Forge','Modded worlds','#aabacb','#586177','#393854'],neoforge:['NeoForge','Modern modding','#ffa473','#c45c45','#783953'],paper:['Paper','Plugin servers','#9bbfff','#5477c6','#41477e'],modpack:['Modpack','Modrinth or CurseForge','#cf9dff','#975ddb','#634b98'],datapack:['Data pack','Vanilla with extras','#70e7d4','#398d87','#27616d']};
+const types={vanilla:['Vanilla','Vanilla','#9ad969','#7e503e','#53353d'],fabric:['Fabric','Lightweight mods','#f8dbac','#b48969','#79576b'],forge:['Forge','Modded worlds','#aabacb','#586177','#393854'],neoforge:['NeoForge','Modern modding','#ffa473','#c45c45','#783953'],paper:['Paper','Plugin servers','#9bbfff','#5477c6','#41477e'],modpack:['Modpack','Modrinth or CurseForge','#cf9dff','#975ddb','#634b98'],datapack:['Data pack','Vanilla with extras','#70e7d4','#398d87','#27616d']};
 function cube(key){
  let [,,top,left,right]=types[key]||types.vanilla,tiles='';
  for(let i=0;i<6;i++)for(let j=0;j<6;j++){
@@ -594,7 +615,10 @@ function notice(t){
  const el=$('#toast');(modal.open?modal:document.body).append(el);el.textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',3600)
 }
 function show(title,body,close='dismiss',sub=''){
+ const fullScreen=['types','manage','importserver'].includes(openKey)||(state.task.busy&&['new','more','settings','care','worlds','tools','mods','backup','importserver'].includes(state.task.action));
+ modal.classList.toggle('flow',fullScreen);
  modal.classList.toggle('drawer',openKey==='custom'||/^(Appearance|Preferences|Local access|World Manager|Server tools|Server settings|Configure server|Search filters|Performance tools|Recovery|Server care|Settings|Cache management|Worlds |Access roles|Gameplay profiles|Paper overrides)/i.test(title));
+ if(fullScreen)modal.classList.remove('drawer');
  document.body.append($('#toast'));
  modal.innerHTML='<div class="between"><div>'+(sub?'<div class="mini">'+esc(sub)+'</div>':'')+'<h2>'+esc(title)+'</h2></div>'+button(close,'close','','icon ghost','Close')+'</div>'+body;
  translate(modal);if(!modal.open)modal.showModal();modal.scrollTop=0;modal.querySelector('.between:first-child>.icon').focus({preventScroll:true})
@@ -663,7 +687,21 @@ function card(key){
  return '<button class="loader" style="--tint:'+tint+'" data-act="new:'+key+'"><i>'+tile(key)+'</i><span><strong>'+name+'</strong><small>'+hint+'</small></span>'+ic('arrow')+'</button>'
 }
 function showTypes(){
- openKey='types';show('Choose a server type','<div class="options typeList">'+Object.keys(types).map(key=>'<button data-act="new:'+key+'">'+tile(key)+'<span>'+types[key][0]+'<small>'+types[key][1]+'</small></span>'+ic('right')+'</button>').join('')+'</div>','dismiss','New server')
+ openKey='types';show('Choose a server type','<p class="flowLead">Choose a server platform to begin. You will choose a Minecraft version next.</p><div class="typeGallery">'+Object.keys(types).map(key=>'<button class="typeCard" data-act="new:'+key+'" style="--typeTint:'+types[key][2]+'">'+tile(key)+'<strong>'+types[key][0]+'</strong><small>'+types[key][1]+'</small><span>'+ic('right')+'</span></button>').join('')+'</div>','dismiss','New server')
+}
+function showManage(i){
+ const s=state.servers[i];if(!s)return;
+ openKey='manage';const live=state.task.running&&state.task.current===s.name;
+ const actions=[
+  [live?'active':'play',live?'pulse':'play',live?'Live console':'Start server','primary'],
+  ...(live?[['restart','refresh','Restart server',''],['stop','stop','Stop server','danger']]:[]),
+  ['settings','gear','Settings and game mode',''],['worlds','cube','World Manager',''],
+  ['mods','plus','Mods and add-ons',''],['files','folder','Files and configs',''],
+  ['offline','servers','Offline players',''],['extensions','pulse','Performance',''],
+  ['care','check','Server care',''],['backup','backup','Backups',''],
+  ['tools','tools','Server tools',''],['import','folder','Import files or a folder','']
+ ];
+ show('Manage server','<p class="flowLead">'+esc(s.name)+' · '+esc(s.loader)+' · Minecraft '+esc(s.mc)+'</p><div class="manageGrid">'+actions.map(([act,icon,label,cls])=>button(act+':'+i,icon,label,cls)).join('')+'</div>','dismiss',s.name);
 }
 const vistas={sunset:['sunset','Sunset'],daylight:['day','Daylight'],night:['night','Night']};
 function hero(){
@@ -678,20 +716,20 @@ function render(force=false){
  const route=view.dataset.page!==page;view.dataset.page=page;drawing=key;
  $('#heading').textContent=owner?tabs[page][1]:state.role;
  $('#heading').hidden=page==='home'&&owner;
- $('#status').innerHTML=preview?'HTML preview':t.busy?button('active','pulse',t.running?'Server running':'Active task','signal'):t.issue?button('active','pulse','Task needs attention','signal problem'):'<span class="dot"></span><span>Launcher ready</span>';
+ $('#status').innerHTML=preview?'HTML preview':t.busy?button('active','pulse',t.running?'Server running':'Active task','signal'):t.issue?button('active','pulse','Task needs attention','signal problem'):'<span class="dot"></span>';
  $('#nav').innerHTML=owner?Object.entries(tabs).map(([k,[i,label]])=>button('page:'+k,i,label,page===k?'on':'').replace('<button ',page===k?'<button aria-current="page" ':'<button ')).join(''):'';
  $('#settings').hidden=preview||!owner;
  $('#top').classList.toggle('restricted',!owner);
- $('#bottom').innerHTML=button('preferences','gear','Preferences')+button('access','shield','Access roles')+button('cache','cache','Cache')+button('refresh','refresh','Refresh')+(t.lines?.length||t.busy||t.issue?button('active','terminal','Task log'):'')+button('exit','power','Exit')+'<small>McLanServer &nbsp;·&nbsp; v2.4.0 RC16</small>';
+ $('#bottom').innerHTML=button('preferences','gear','Preferences')+button('access','shield','Access roles')+button('cache','cache','Cache')+button('refresh','refresh','Refresh')+(t.lines?.length||t.busy||t.issue?button('active','terminal','Task log'):'')+button('exit','power','Exit')+'<small>McLanServer &nbsp;·&nbsp; v2.4.0 RC17</small>';
  if(!owner){
   view.innerHTML='<section class="box"><h2>'+esc(t.current||'No live server')+'</h2><p>Restricted session · '+esc(state.role)+'</p>'+(t.running?button('active','pulse','Open console','primary'):'')+'</section>';stopScene();return
  }
  let h='';
  if(page==='home'){
-  h=hero()+'<div class="between section"><h2>Quick start</h2>'+button('create','right','All server types','link')+'</div><div class="grid">'+['vanilla','fabric','forge','neoforge','paper'].map(card).join('')+'</div><div class="between section"><h2>My servers<span class="count">'+list.length+'</span></h2>'+button('page:servers','right','View all','link')+'</div>'
+  h=hero()+'<div class="between section"><h2>Quick start</h2>'+button('create','right','All server types','link')+button('importserver','folder','Import server folder','link')+'</div><div class="grid">'+['vanilla','fabric','forge','neoforge','paper'].map(card).join('')+'</div><div class="between section"><h2>My servers<span class="count">'+list.length+'</span></h2>'+button('page:servers','right','View all','link')+'</div>'
  }else{
   const captions={servers:'Start a server or change its settings.',addons:'Manage mods, plugins and data packs for each server.',backups:'Create and restore world backups.'};
-  h='<div class="between wrap subhead"><p class="muted">'+captions[page]+'</p><div class="row">'+button('refresh','refresh','','icon','Refresh')+button('create','plus','New server','primary')+'</div></div>'
+  h='<div class="between wrap subhead"><p class="muted">'+captions[page]+'</p><div class="row">'+button('refresh','refresh','','icon','Refresh')+button('create','plus','New server','primary')+button('importserver','folder','Import server folder')+'</div></div>'
  }
  if(page==='addons')h+='<div class="row wrap subhead">'+button('packupdates','refresh','Check all modpack releases')+'<small>Updates create separate servers.</small></div>';
  if(!list.length)h+='<div class="empty">'+tile('chest')+'<div><strong>No servers yet</strong><p>Choose a server type to get started.</p></div>'+button('create','plus','New server')+'</div>';
@@ -754,6 +792,11 @@ function ask(p,t){
   body=detail+'<form id="form"><input name="value" aria-label="Your answer" type="'+(p.kind=='secret'?'password':'text')+'" autocomplete="off" value="'+esc(p.value)+'"><div class="actions">'+button('cancel','','Cancel')+'<button class="primary">Continue'+ic('right')+'</button></div></form>'
  }
  if(p.kind==='text'&&/link|search/i.test(label))body='<div class="row">'+art(null,/link/i.test(label)?'link':'search')+art(null,'modrinth')+art(null,'curseforge')+'</div>'+body;
+ if(t.action==='new'){
+  const versionStep=p.kind==='menu'&&/version|minecraft/i.test(label);
+  if(versionStep)label='Choose your Minecraft version';
+  body='<ol class="flowSteps"><li>Server type</li><li class="current">'+esc(versionStep?'Minecraft version':p.kind==='settings'?'Server settings':'Next step')+'</li><li>Review &amp; create</li></ol>'+body;
+ }
  show(label,banner(t.art)+body,close,t.current|| (t.action=='new'?'New server':'McLanServer'));
  const filter=$('#filter');
  if(filter){filter.focus();filter.oninput=()=>{
@@ -897,7 +940,7 @@ function activity(t){
  if(mode!==bar.dataset.mode){
   bar.dataset.mode=mode;
   bar.innerHTML=ic('pulse')+'<span>Active task</span><progress max="100" aria-label="Active task"></progress><b></b>'+
-   (download?button('pause',t.pause?'play':'pause',t.pause?'Resume':'Pause'):'')+button('active','terminal','','icon','Task log')
+   (download?button('pause',t.pause?'play':'pause',t.pause?'Resume':'Pause')+button('cancelDownload','close','Cancel download','danger'):'')+button('active','terminal','','icon','Task log')
  }
  if(download&&t.progress>=0){
   bar.querySelector('progress').value=t.progress;
@@ -990,7 +1033,11 @@ document.addEventListener('click',e=>{
  if(act=='revoke')return api('revoke');
  if(act=='page'){page=arg;render();window.scrollTo(0,0);return}
  if(act=='refresh'||act=='pause'||act=='quit')return api(act);
- if(act=='stop'){if(confirm('Save and stop this server?'))api('stop');return}
+ if(act==='cancelDownload')return api('cancel');
+ if(act=='stop'||act=='restart'){
+  openKey='confirmControl';show(act==='restart'?'Restart server?':'Stop server?','<p class="flowLead">World data will be saved before the server stops.</p><div class="actions">'+button('dismiss','close','Cancel')+button('confirmControl:'+act,'check',act==='restart'?'Restart':'Stop','primary')+'</div>');return
+ }
+ if(act==='confirmControl')return api(arg,{instance:state.task.instance});
  if(act=='dismiss')return hide();
  if(act=='pick')return sendAnswer(Number(arg));
  if(act=='yes'||act=='no'||act=='ack')return sendAnswer(act=='ack'?'':act[0]);
@@ -999,6 +1046,8 @@ document.addEventListener('click',e=>{
  if(state.task.busy)return notice('Finish the current task first.');
  if(act=='exit'){openKey='exit';return show('Close the launcher?','<div class="actions">'+button('dismiss','','Stay')+button('quit','power','Exit','danger')+'</div>')}
  if(act=='create')return showTypes();
+ if(act==='importserver')return api('begin',{action:'importserver',name:'',loader:''});
+ if(act==='more')return showManage(Number(arg));
  api('begin',{action:act,name:state.servers[Number(arg)]?.name||'',loader:act=='new'?arg:''})
 });
 $('#appearance').innerHTML=ic('palette');
@@ -1151,7 +1200,10 @@ function banner(a){
 }
 function hitRow(p,it,i){
  const c=p.cards?.[i];
- if(!c&&!/^(Modrinth|CurseForge|Search|Link or JAR|Paste|Hangar|SpigotMC|Vanilla Tweaks|Planet Minecraft|Download selected)/i.test(it))return button('pick:'+i,'',it,i===p.selected?'chosen':'');
+ if(!c&&!/^(Modrinth|CurseForge|Search|Link or JAR|Paste|Hangar|SpigotMC|Vanilla Tweaks|Planet Minecraft|Download selected)/i.test(it)){
+  const icon=/version|minecraft|1\.\d/i.test(it)?'cube':/start|run|launch/i.test(it)?'play':/settings|config|mode|difficulty/i.test(it)?'gear':/import|file|folder/i.test(it)?'folder':/world|backup/i.test(it)?'backup':/mod|plugin|data pack/i.test(it)?'plus':/stop|delete|remove/i.test(it)?'stop':/back|cancel/i.test(it)?'close':'right';
+  return button('pick:'+i,icon,it,i===p.selected?'chosen':'');
+ }
  return '<button class="catalog '+(i===p.selected?'chosen':'')+'" data-act="pick:'+i+'">'+art(c,it)+'<span>'+esc(it)+(c?'<small data-project>'+esc(c.Summary||'')+' · '+esc(c.Downloads??'')+' downloads</small>':'')+'</span></button>'
 }
 function permissions(){

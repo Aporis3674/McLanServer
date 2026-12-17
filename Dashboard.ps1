@@ -169,6 +169,12 @@ function Finish-JobIfReady {
         $script:worker.Dispose(); $script:worker=$null; $script:run=$null
         $ui.busy=$false; $ui.running=$false; $ui.prompt=$null
         $script:nextScan=Get-Date
+        if($script:restartServer){
+            $name=$script:restartServer;$script:restartServer=$null
+            if(!$ui.issue -and ($script:servers | Where-Object {$_.name -ceq $name})){
+                [void](Handle-Request ([pscustomobject]@{op='begin';action='play';name=$name;loader=''}) 'Owner')
+            }
+        }
     }
 }
 function Handle-Request($req,$role) {
@@ -210,7 +216,7 @@ function Handle-Request($req,$role) {
             if($req.action -isnot [string]){throw 'Invalid task'}
             if ($ui.busy) {throw 'Finish the current task first.'}
             $target=$null
-            if ($req.action -notin 'new','cache','preferences','library','packupdates') {
+            if ($req.action -notin 'new','cache','preferences','library','packupdates','importserver') {
                 $known=$script:servers | Where-Object { $_.name -ceq $req.name } |Select-Object -First 1
                 if (!$known) {throw 'Server not found.'}
                 $target=Join-Path $ServersDir $known.name
@@ -227,6 +233,14 @@ function Handle-Request($req,$role) {
             $ui.answer=$req.value
         }
         'pause' { if ($null -ne $ui.progress) { $ui.pause=!$ui.pause } }
+        'cancel' {
+            if(!$ui.busy -or !$ui.progress -and $ui.progress -ne 0){throw 'No active download.'}
+            $ui.pause=$false;$ui.cancel=$true
+        }
+        'restart' {
+            if(!$ui.running -or $ui.stop -or $req.instance -cne $ui.instance){throw 'Server stopped or changed.'}
+            $script:restartServer=[string]$ui.current;$ui.stop=$true
+        }
         'invite' {
             if($req.level -isnot [string] -or $req.level -notin 'Admin','Moderator'){throw 'Invalid role'}
             $ticket=[guid]::NewGuid().ToString('N')+[guid]::NewGuid().ToString('N')
@@ -347,7 +361,7 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC16 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4 RC17 | Keep this window open. Use Exit in the dashboard."
     if($sessionFile){
         $record=@{process=$PID;start=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString();url=$url;proof=$desktopProof} | ConvertTo-Json -Compress
         $encrypted=ConvertFrom-SecureString (ConvertTo-SecureString $record -AsPlainText -Force)

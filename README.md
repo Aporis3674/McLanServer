@@ -25,10 +25,12 @@
 
 All three use PowerShell and the same installation data. Run one at a time. Use a Java runtime compatible with your Minecraft version. Java 21 is typical for 1.21.1. Use **Stop server** and wait for shutdown before exiting.
 
-## RC16 changes
+## RC17 changes
 
-- Fabric modpack installation checks required Fabric API modules even when the main API JAR is already present. If a module is missing, installation stops with the module names instead of leaving a broken server.
-- An existing file at the selected Fabric API destination is preserved. The installer reports the collision so a modpack file is never silently replaced.
+- Server creation and management now use pages across the desktop window. The new flow highlights the server platform and Minecraft version, while management has illustrated actions for play, stop, restart, worlds, add-ons, files, performance, backups and care.
+- Existing server folders can be imported as copies. The source is left intact and an existing destination is never overwritten. Review imported versions and JARs before starting.
+- Active downloads have a cancel button. Stopping or restarting a running server uses a button confirmation; server deletion no longer requires typing its name.
+- The splash and taskbar icons share a new pixel grass block. The desktop title is Mc lan server. Several Persian labels have been shortened, including وانیلا for Vanilla.
 
 ## What you can do
 
@@ -41,7 +43,7 @@ All three use PowerShell and the same installation data. Run one at a time. Use 
 
 The desktop and Chrome share the same interface. Use the **palette** at the top to open **Appearance**. Pick one of eight themes, choose a custom accent and adjust scale, corner radius and compact mode. The landscape controls switch between sunset, daylight and night. Full motion animates the water, chimney smoke and lights. Reduced motion keeps short fades. Off disables transitions. The dashboard respects the system reduced-motion preference. The new interface has no sound effects.
 
-- **Settings** opens the menu for launcher preferences, access roles, cache, refresh and exit. During a download you can use the inline pause button or open **Task log**. Questions and errors still open when they need input.
+- **Settings** opens the menu for launcher preferences, access roles, cache, refresh and exit. During a download you can use the inline pause or cancel button or open **Task log**. Questions and errors still open when they need input.
 - **My servers**, **Add-ons** and **Backups** share a filter when you have multiple servers. Search by name, loader, version or port. The filtered actions still target the original server.
 - **Console.bat** uses a numbered menu with arrow keys, Home, End, Page Up, Page Down, Enter and Esc. Choose **7 · Appearance** to change the theme, compact mode, motion or language. Text terminals use the closest console colors. Narrow or redirected terminals use a simple numbered list.
 - **Language** supports English, Persian, Russian, Simplified Chinese, German, Spanish and Turkish. Opening the dashboard via **Chrome.bat** loads the translation catalog and connects to the local launcher. Opening the raw HTML gives an English design preview only.

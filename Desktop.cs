@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Text.RegularExpressions;
 using System.Reflection;
 [assembly:AssemblyTitle("McLanServer Desktop")]
-[assembly:AssemblyVersion("2.4.0.16")]
+[assembly:AssemblyVersion("2.4.0.17")]
 sealed class Desktop:Form {
  [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
  static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
@@ -29,6 +29,7 @@ sealed class Desktop:Form {
  readonly System.Threading.EventWaitHandle wake;
 
  readonly Label label=new Label();
+ readonly Image splashIcon;
  readonly Process backend=new Process();
  readonly string folder=AppDomain.CurrentDomain.BaseDirectory;
  string origin,entry,problem="";
@@ -49,14 +50,26 @@ sealed class Desktop:Form {
   signalName=name;
   wake=signal;
   Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-  Text="McLanServer   ·   Desktop   /   RC16";Width=1300;Height=865;
+  Text="Mc lan server";Width=1300;Height=865;
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(780,580);
   BackColor=Color.FromArgb(14,18,22);ForeColor=Color.White;
   label.Dock=DockStyle.Fill;label.TextAlign=ContentAlignment.MiddleCenter;
   label.Font=new Font("Segoe UI",14,FontStyle.Bold);
   label.ForeColor=Color.FromArgb(171,237,147);
-  label.Text="McLanServer    /    Java Edition";
-  label.Paint+=(s,e)=>{if(Icon!=null)e.Graphics.DrawIcon(Icon,new Rectangle((label.Width-48)/2,label.Height/2-82,48,48));};
+  label.Text="Loading your servers...";
+  try{splashIcon=Image.FromFile(Path.Combine(folder,"app-icon.png"));}catch(Exception){}
+  label.Paint+=(s,e)=>{
+   var g=e.Graphics;
+   using(var shade=new System.Drawing.Drawing2D.LinearGradientBrush(label.ClientRectangle,Color.FromArgb(10,22,24),Color.FromArgb(23,32,45),95f))g.FillRectangle(shade,label.ClientRectangle);
+   int cx=label.Width/2,cy=label.Height/2;
+   if(splashIcon!=null){g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;g.DrawImage(splashIcon,new Rectangle(cx-62,cy-134,124,124));}
+   using(var heading=new Font("Segoe UI",23,FontStyle.Bold))
+   using(var ink=new SolidBrush(Color.FromArgb(234,247,239)))
+   using(var format=new StringFormat{Alignment=StringAlignment.Center})g.DrawString("McLanServer",heading,ink,new RectangleF(0,cy+6,label.Width,48),format);
+   using(var detail=new Font("Segoe UI",11))
+   using(var ink=new SolidBrush(Color.FromArgb(165,184,184)))
+   using(var format=new StringFormat{Alignment=StringAlignment.Center})g.DrawString(label.Text,detail,ink,new RectangleF(20,cy+60,label.Width-40,100),format);
+  };
   Controls.Add(label);
   HandleCreated+=(s,e)=>Tint("#0e1216");
   Shown+=(s,e)=>{
@@ -71,6 +84,7 @@ sealed class Desktop:Form {
    done=true;
    if(registration!=null)registration.Unregister(null);
    idle.Dispose();backend.Dispose();
+   if(splashIcon!=null)splashIcon.Dispose();
   };
  }
  void ActivateWindow(){
@@ -137,7 +151,7 @@ sealed class Desktop:Form {
  async void Open(){
   if(opening||done||IsDisposed||entry==null||parked)return;
   opening=true;failed=false;
-  label.Text="McLanServer    /    Java Edition";
+  label.Text="Opening dashboard...";
   label.Visible=true;label.BringToFront();
   ReleaseView();
   var current=new WebView2();

@@ -39,7 +39,7 @@ jobs:
           if ($LASTEXITCODE) {throw 'Compilation failed'}
           $app='McLanServer'
           New-Item -ItemType Directory "$app/source" -Force
-          Copy-Item *.ps1,*.bat,*.jar,*.dll,*.txt,*.config,*.ico,*.svg,README.md,dashboard.html,locales.json,McLanServer.exe $app
+          Copy-Item *.ps1,*.bat,*.jar,*.dll,*.txt,*.config,*.ico,*.svg,*.png,README.md,dashboard.html,locales.json,McLanServer.exe $app
           Copy-Item *.java,Desktop.cs,plugin.yml "$app/source"
           $zip='McLanServer-windows-x64.zip'
           Compress-Archive $app $zip

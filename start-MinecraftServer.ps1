@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Minecraft Java LAN Server Launcher v2.4.0-rc16
+# Minecraft Java LAN Server Launcher v2.4.0-rc17
 # Dual support: PowerShell 5.1 (Windows PowerShell) and 7+ (Core)
 # Complete rebuild: all Phase 1-8 fixes integrated.
 #   - Bug fixes (Forge installer, Download leak, Ctrl+C, client-mod, restore rollback)
@@ -75,7 +75,7 @@ Get-ChildItem $TmpDir -Recurse -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # ================================================================ CONSTANTS
-$UA = 'mc-lan-launcher/2.4.0-rc16'
+$UA = 'mc-lan-launcher/2.4.0-rc17'
 $MR = 'https://api.modrinth.com/v2'
 $CF = 'https://api.curseforge.com/v1'
 $SPIGET = 'https://api.spiget.org/v2'
@@ -93,7 +93,7 @@ $script:Java  = $null
 $script:PackCandidates = @()
 $script:LastExit = -1
 
-$SCRIPT_VERSION = '2.4.0-rc16'
+$SCRIPT_VERSION = '2.4.0-rc17'
 $IsPS7 = $PSVersionTable.PSVersion.Major -ge 7
 $Config = @{
     LogMaxBytes       = 5MB
@@ -795,13 +795,14 @@ function Download($url, $dest) {
             $clock = [Diagnostics.Stopwatch]::StartNew()
             Write-Host 'P pause/resume | Esc cancel'
             while ($true) {
+                if($Bridge -and $Bridge.cancel){throw 'Download cancelled'}
                 $read = $in.ReadAsync($buf,0,$buf.Length)
                 if (!$read.Wait(1000*$Config.HttpTimeoutSeconds)) { throw 'Read timeout' }
                 $n=$read.Result
                 if (!$n) { break }
                 $out.Write($buf,0,$n); $got+=$n
                 if (((Get-Date)-$last).TotalMilliseconds -gt 250) {
-                    if ($Bridge) { $Bridge.progress=if ($total) { [int](100*$got/$total) } else { -1 }; while ($Bridge.pause) { Start-Sleep -Milliseconds 150 } }
+                    if ($Bridge) { $Bridge.progress=if ($total) { [int](100*$got/$total) } else { -1 }; while ($Bridge.pause -and !$Bridge.cancel) { Start-Sleep -Milliseconds 150 }; if($Bridge.cancel){throw 'Download cancelled'} }
                     if ((Test-Interactive) -and [Console]::KeyAvailable) {
                         $key=[Console]::ReadKey($true).Key
                         if ($key -eq 'P') {
@@ -1644,6 +1645,55 @@ function Set-Props($file, $kv) {
         if (-not $found) { $lines += "$k=$($kv[$k])" }
     }
     Save-AtomicText $file (($lines -join [Environment]::NewLine)+[Environment]::NewLine)
+}
+
+function Import-ExistingServer {
+    $source=[string](Ask 'Folder path of the existing server' '')
+    if(!$source){return}
+    $source=[IO.Path]::GetFullPath($source.Trim('"'))
+    if(!(Test-Path -LiteralPath $source -PathType Container)){throw 'Server folder not found.'}
+    $root=[IO.Path]::GetFullPath($ServersDir).TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
+    if($source.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)){throw 'This server is already in the library.'}
+    $sourceInfo=Get-Item -LiteralPath $source -Force
+    if($sourceInfo.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked folders cannot be imported.'}
+    $name=($sourceInfo.Name -replace '[^A-Za-z0-9._ -]','-').Trim(' .')
+    if(!$name -or $name -in '.','..'){throw 'Invalid folder name.'}
+    $destination=Join-Path $ServersDir $name
+    if(Test-Path -LiteralPath $destination){throw "A server named $name already exists."}
+    $items=@(Get-ChildItem -LiteralPath $source -Recurse -Force -ErrorAction Stop)
+    if($items.Count -gt 200000){throw 'Folder contains too many files.'}
+    foreach($item in $items){if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Linked path cannot be imported: $($item.FullName)"}}
+    $sourcePrefix=$source.TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
+    $hasConfig=Test-Path -LiteralPath (Join-Path $source 'server.json') -PathType Leaf
+    $cfg=$null
+    if($hasConfig){
+        $cfg=Get-Content -LiteralPath (Join-Path $source 'server.json') -Raw -Encoding UTF8|ConvertFrom-Json
+        if($cfg.loader -notin 'vanilla','fabric','forge','neoforge','paper' -or $cfg.mc -notmatch '^\d+\.\d+(?:\.\d+)?$'){throw 'Unsupported server.json. Import a supported server folder.'}
+    } else {
+        if(!(Test-Path -LiteralPath (Join-Path $source $Config.ServerJar) -PathType Leaf)){throw "No server.json or $($Config.ServerJar) found. Add a server JAR first."}
+        $mc=[string](Ask 'Minecraft version of this server' '')
+        if($mc -notmatch '^\d+\.\d+(?:\.\d+)?$'){throw 'Invalid Minecraft version.'}
+        $loaders=@('vanilla','fabric','forge','neoforge','paper')
+        $selection=Menu 'Server loader' $loaders
+        if($selection -lt 0){return}
+        $cfg=[ordered]@{loader=$loaders[$selection];mc=$mc;loaderVersion='';ramGB=4;autoBackup=$false;autoRestart=$true;displayName=$name}
+    }
+    $confirm=Menu "Copy $($items.Count) items from $source into McLanServer?" @('Import a separate copy','Cancel')
+    if($confirm -ne 0){return}
+    $stage=Join-Path $ServersDir ('.import-'+[guid]::NewGuid().ToString('N'))
+    try {
+        [void][IO.Directory]::CreateDirectory($stage)
+        foreach($item in $items){
+            if($Bridge -and $Bridge.cancel){throw 'Import cancelled'}
+            $relative=$item.FullName.Substring($sourcePrefix.Length)
+            $target=Join-Path $stage $relative
+            if($item.PSIsContainer){[void][IO.Directory]::CreateDirectory($target)}
+            else{[void][IO.Directory]::CreateDirectory((Split-Path -Parent $target));[IO.File]::Copy($item.FullName,$target,$false)}
+        }
+        if(!$hasConfig){Write-Utf8NoBom (Join-Path $stage 'server.json') ($cfg|ConvertTo-Json -Depth 10)}
+        [IO.Directory]::Move($stage,$destination)
+        Write-Host "Imported $name as a separate server. Review its Java version and settings before starting."
+    } finally {if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}}
 }
 
 function Complete-Server($dir, $loader, $mc, $lv, $s, $extra) {
@@ -5538,8 +5588,8 @@ function Remove-WholeServer($dir) {
             catch { Write-Err "Desktop copy failed: $($_.Exception.Message)"; return $false }
         }
     }
-    $t = Ask "Type server name to confirm ($name)" ''
-    if ($t -ne $name) { Write-Host '  Cancelled.' -ForegroundColor Yellow; return $false }
+    $decision = Menu "Delete $name after making the safety backup?" @('No, keep this server','Yes, delete this server')
+    if ($decision -ne 1) { Write-Host '  Cancelled.' -ForegroundColor Yellow; return $false }
     Remove-Item $dir -Recurse -Force
     Toast 'Server deleted' $name
     return $true
