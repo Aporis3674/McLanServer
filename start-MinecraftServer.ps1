@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Minecraft Java LAN Server Launcher v2.4.0-rc15
+# Minecraft Java LAN Server Launcher v2.4.0-rc16
 # Dual support: PowerShell 5.1 (Windows PowerShell) and 7+ (Core)
 # Complete rebuild: all Phase 1-8 fixes integrated.
 #   - Bug fixes (Forge installer, Download leak, Ctrl+C, client-mod, restore rollback)
@@ -75,7 +75,7 @@ Get-ChildItem $TmpDir -Recurse -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # ================================================================ CONSTANTS
-$UA = 'mc-lan-launcher/2.4.0-rc15'
+$UA = 'mc-lan-launcher/2.4.0-rc16'
 $MR = 'https://api.modrinth.com/v2'
 $CF = 'https://api.curseforge.com/v1'
 $SPIGET = 'https://api.spiget.org/v2'
@@ -93,7 +93,7 @@ $script:Java  = $null
 $script:PackCandidates = @()
 $script:LastExit = -1
 
-$SCRIPT_VERSION = '2.4.0-rc15'
+$SCRIPT_VERSION = '2.4.0-rc16'
 $IsPS7 = $PSVersionTable.PSVersion.Major -ge 7
 $Config = @{
     LogMaxBytes       = 5MB
@@ -1403,9 +1403,11 @@ function Install-PackFabricApi($dir,$mc,$loaderVersion) {
             }
         } finally {$zip.Dispose()}
     })
-    if($installed['fabric-api'] -or $installed['fabric']){return}
     $missing=@($rules | Where-Object {$_.Kind -eq 'depends' -and !$installed[$_.Target]})
     if(!$missing.Count){return}
+    if($installed['fabric-api'] -or $installed['fabric']){
+        throw "Fabric API is installed but required modules are missing: $($missing.Target -join ', '). Repair the pack before starting."
+    }
     Write-Host "Checking required Fabric API for Minecraft $mc..."
     $g=[uri]::EscapeDataString("[""$mc""]")
     $l=[uri]::EscapeDataString('["fabric"]')
@@ -1437,7 +1439,11 @@ function Install-PackFabricApi($dir,$mc,$loaderVersion) {
                 if($null -eq $hit -or $hit -ne ($r.Kind -eq 'depends')){$compatible=$false;break}
             }
             if(!$compatible){continue}
-            [IO.File]::Move($tmp,(Join-Path $mods $file.filename))
+            $destination=Join-Path $mods $file.filename
+            if([IO.File]::Exists($destination)){
+                throw "Fabric API file already exists with different contents: $($file.filename)"
+            }
+            [IO.File]::Move($tmp,$destination)
             Write-Host "Installed required Fabric API: $($file.filename)"
             return
         } finally {if([IO.File]::Exists($tmp)){[IO.File]::Delete($tmp)}}

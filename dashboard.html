@@ -682,7 +682,7 @@ function render(force=false){
  $('#nav').innerHTML=owner?Object.entries(tabs).map(([k,[i,label]])=>button('page:'+k,i,label,page===k?'on':'').replace('<button ',page===k?'<button aria-current="page" ':'<button ')).join(''):'';
  $('#settings').hidden=preview||!owner;
  $('#top').classList.toggle('restricted',!owner);
- $('#bottom').innerHTML=button('preferences','gear','Preferences')+button('access','shield','Access roles')+button('cache','cache','Cache')+button('refresh','refresh','Refresh')+(t.lines?.length||t.busy||t.issue?button('active','terminal','Task log'):'')+button('exit','power','Exit')+'<small>McLanServer &nbsp;·&nbsp; v2.4.0 RC15</small>';
+ $('#bottom').innerHTML=button('preferences','gear','Preferences')+button('access','shield','Access roles')+button('cache','cache','Cache')+button('refresh','refresh','Refresh')+(t.lines?.length||t.busy||t.issue?button('active','terminal','Task log'):'')+button('exit','power','Exit')+'<small>McLanServer &nbsp;·&nbsp; v2.4.0 RC16</small>';
  if(!owner){
   view.innerHTML='<section class="box"><h2>'+esc(t.current||'No live server')+'</h2><p>Restricted session · '+esc(state.role)+'</p>'+(t.running?button('active','pulse','Open console','primary'):'')+'</section>';stopScene();return
  }

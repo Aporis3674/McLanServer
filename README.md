@@ -25,6 +25,11 @@
 
 All three use PowerShell and the same installation data. Run one at a time. Use a Java runtime compatible with your Minecraft version. Java 21 is typical for 1.21.1. Use **Stop server** and wait for shutdown before exiting.
 
+## RC16 changes
+
+- Fabric modpack installation checks required Fabric API modules even when the main API JAR is already present. If a module is missing, installation stops with the module names instead of leaving a broken server.
+- An existing file at the selected Fabric API destination is preserved. The installer reports the collision so a modpack file is never silently replaced.
+
 ## What you can do
 
 - **Create** Vanilla, Fabric, Forge, NeoForge or Paper servers. Review compatible optimization mods before installation.

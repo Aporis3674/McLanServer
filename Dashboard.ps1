@@ -347,7 +347,7 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC15 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4 RC16 | Keep this window open. Use Exit in the dashboard."
     if($sessionFile){
         $record=@{process=$PID;start=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString();url=$url;proof=$desktopProof} | ConvertTo-Json -Compress
         $encrypted=ConvertFrom-SecureString (ConvertTo-SecureString $record -AsPlainText -Force)
