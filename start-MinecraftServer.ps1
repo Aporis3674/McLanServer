@@ -1769,6 +1769,37 @@ function Test-ServerSideEnv($client, $server) {
 
 }
 
+function Get-SearchName([string]$text) {
+    return (($text.Normalize().ToLowerInvariant() -replace '[\s_\-\p{Pd}]+',' ').Trim())
+}
+function Get-SearchSlug([string]$text) {
+    return (((Get-SearchName $text) -replace '[^a-z0-9 ]','') -replace ' +','-').Trim('-')
+}
+function Get-SearchRank($hit,$term) {
+    $name=Get-SearchName $hit.Title
+    if($name -eq $term){return 0}
+    if($hit.Slug -and (Get-SearchName $hit.Slug) -eq $term){return 1}
+    if($name.StartsWith($term,[StringComparison]::Ordinal)){return 2}
+    if($name.Contains($term)){return 3}
+    return 4
+}
+function Sort-ProjectHits($list,$text,$preferSimilar=$true) {
+    $term=Get-SearchName $text
+    if(!$term){return $list}
+    $seen=@{}
+    $groups=@{0=@();1=@();2=@();3=@();4=@()}
+    foreach($hit in $list){
+        if(!$hit){continue}
+        $key="$($hit.Source)/$($hit.Id)"
+        if($seen[$key]){continue}
+        $seen[$key]=$true
+        $rank=Get-SearchRank $hit $term
+        if(!$preferSimilar -and $rank -gt 1){$rank=2}
+        $groups[$rank]+=$hit
+    }
+    foreach($n in 0..4){foreach($hit in $groups[$n]){$hit}}
+}
+
 function Mr-Search($query, $mcv, $limit) {
     $f = '["project_type:modpack"]'
     if ($mcv) { $f += ",[`"versions:$mcv`"]" }
@@ -1962,7 +1993,7 @@ function Cf-Get($path) { Get-Json "$CF$path" @{ 'x-api-key' = $script:CfKey; 'Ac
 function Cf-Search($query, $mcv, $limit, $slug) {
     $u = "/mods/search?gameId=432&classId=4471&pageSize=$limit&sortOrder=desc"
     if ($slug) { $u += '&slug=' + [uri]::EscapeDataString($slug) }
-    elseif ($query) { $u += '&searchFilter=' + [uri]::EscapeDataString($query) }
+    elseif ($query) { $u += '&sortField=1&searchFilter=' + [uri]::EscapeDataString($query) }
     else { $u += '&sortField=2' }
     if ($mcv) { $u += "&gameVersion=$mcv" }
     $r = Cf-Get $u
@@ -2166,7 +2197,7 @@ function Browse-CurseForge {
 }
 
 function Search-Packs {
-    $q = Ask 'Modpack name to search' ''
+    $q = ([string](Ask 'Modpack name to search' '')).Trim()
     if (-not $q) { return $null }
     $res = @()
     try { $res += @(Mr-Search $q '' 10) } catch { Write-Host "  [!] Modrinth: $($_.Exception.Message)" -ForegroundColor Yellow }
@@ -2174,6 +2205,11 @@ function Search-Packs {
     if ($script:CfKey) {
         try { $res += @(Cf-Search $q '' 10 $null) } catch { Write-Host "  [!] CurseForge: $($_.Exception.Message)" -ForegroundColor Yellow }
     } else { Write-Host '  (CurseForge skipped - no API key)' -ForegroundColor DarkGray }
+    $slug=Get-SearchSlug $q
+    if($script:CfKey -and $slug -and !($res | Where-Object {$_.Source -eq 'CurseForge' -and $_.Slug -eq $slug})){
+        try { $res+=@(Cf-Search '' '' 1 $slug) } catch { Write-Verbose 'Exact pack lookup unavailable' }
+    }
+    $res=@(Sort-ProjectHits $res $q)
     if ($res.Count -eq 0) { Write-Host "Nothing found for '$q'." -ForegroundColor Yellow; return $null }
         if($Bridge){$Bridge.art=$null;$script:cards=@($res|Select-Object Icon,Summary,Downloads,Score)}
     $i = Menu "Results for '$q'" ($res | ForEach-Object { Format-Hit $_ })
@@ -3955,10 +3991,17 @@ function Find-ModPage($q,$mc,$loader,$page,$mode) {
             $idx=if (!$q -and $order -eq 'relevance') {'downloads'} else {$order}
             $res=Get-JsonCached "$MR/search?query=$query&index=$idx&limit=25&offset=$offset&facets=$filters" 5
             if ($res.total_hits -gt ($offset+25)) { $script:more=$true }
-            foreach ($m in $res.hits) {
+            $rows=@($res.hits)
+            if($q -and !$page -and $idx -ne 'relevance'){
+                try {
+                    $best=Get-JsonCached "$MR/search?query=$query&index=relevance&limit=10&offset=0&facets=$filters" 5
+                    $rows+=@($best.hits | Where-Object {(Get-SearchRank $_ (Get-SearchName $q)) -le 1})
+                } catch { Write-Verbose 'Relevance lookup unavailable' }
+            }
+            foreach ($m in $rows) {
                 if ($filterSide -and $m.server_side -eq 'unsupported') { continue }
                 $side=switch ($m.server_side) { 'unsupported' {'Client only'} 'optional' {'Server OK'} 'required' {'Server OK'} default {'Unknown'} }
-                [pscustomobject]@{Source='Modrinth';Id=$m.project_id;Icon=$m.icon_url;Summary=$m.description;Title=$m.title;Downloads=$m.downloads;Updated=$m.date_modified;Published=$m.date_created;Side=$side;Url="https://modrinth.com/mod/$($m.slug)"}
+                [pscustomobject]@{Source='Modrinth';Id=$m.project_id;Slug=$m.slug;Icon=$m.icon_url;Summary=$m.description;Title=$m.title;Downloads=$m.downloads;Updated=$m.date_modified;Published=$m.date_created;Side=$side;Url="https://modrinth.com/mod/$($m.slug)"}
             }
         } catch { Write-Err "Modrinth: $_" }
     }
@@ -3974,17 +4017,24 @@ function Find-ModPage($q,$mc,$loader,$page,$mode) {
             if ($filterLoader -and $lt) { $u+="&modLoaderType=$lt" }
             $res=Cf-Get $u
             if ($res.pagination.totalCount -gt ($offset+25)) { $script:more=$true }
-            foreach ($m in $res.data) {
+            $rows=@($res.data)
+            $slug=Get-SearchSlug $q
+            if(!$page -and $slug -and $slug -notin $rows.slug){
+                $exact=($u -replace 'searchFilter=[^&]*',("slug="+$slug))
+                try { $rows+=@((Cf-Get $exact).data | Where-Object {$_.slug -eq $slug}) }
+                catch { Write-Verbose 'Exact mod lookup unavailable' }
+            }
+            foreach ($m in $rows) {
                 $side='Unknown'
                 if ($m.latestFiles -and !@($m.latestFiles | Where-Object { !(Test-CfClientOnly $_) }).Count) { $side='Client only' }
                 if ($filterSide -and $side -eq 'Client only') { continue }
-                [pscustomobject]@{Source='CurseForge';Id=$m.id;Icon=$(if($m.logo.thumbnailUrl){$m.logo.thumbnailUrl}else{$m.logo.url});Summary=$m.summary;Score=$m.rating;Title=$m.name;Downloads=$m.downloadCount;Updated=$m.dateModified;Published=$m.dateReleased;Side=$side;Url=$m.links.websiteUrl}
+                [pscustomobject]@{Source='CurseForge';Id=$m.id;Slug=$m.slug;Icon=$(if($m.logo.thumbnailUrl){$m.logo.thumbnailUrl}else{$m.logo.url});Summary=$m.summary;Score=$m.rating;Title=$m.name;Downloads=$m.downloadCount;Updated=$m.dateModified;Published=$m.dateReleased;Side=$side;Url=$m.links.websiteUrl}
             }
         } catch { Write-Err "CurseForge: $_" }
     }
 }
 function Search-Mods($dir,$mc,$loader,$mode) {
-    $q=Ask 'Search (blank = browse)' ''
+    $q=([string](Ask 'Search (blank = browse)' '')).Trim()
     $page=0; $queue=@(); $added=$false
     while ($true) {
         $hits=@(Find-ModPage $q $mc $loader $page $mode)
@@ -3993,6 +4043,7 @@ function Search-Mods($dir,$mc,$loader,$mode) {
             if ($order -eq 'downloads') { $hits=@($hits | Sort-Object { [double]$_.Downloads } -Descending) }
             else { $hits=@($hits | Sort-Object { try { [datetime]$_.$sort } catch { [datetime]::MinValue } } -Descending) }
         }
+        $hits=@(Sort-ProjectHits $hits $q ($order -eq 'relevance'))
         $groups=@($hits | ForEach-Object { [pscustomobject]@{Name=$_.Title;Group=@($_)} })
         $labels=@($groups | ForEach-Object { "[$($_.Group[0].Side)] $($_.Name) #$($_.Group[0].Id) | $($_.Group.Source -join ' / ') | $($_.Group[0].Downloads)" })
         if($Bridge){$Bridge.art=$null;$script:cards=@($hits|Select-Object Icon,Summary,Downloads,Score)}
