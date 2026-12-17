@@ -72,3 +72,9 @@ This preview is unsigned. Test a copy of your world before using the release for
 ## Credits
 
 The dashboard embeds [Vazir](Vazir-LICENSE.txt) and [Manrope](Manrope-LICENSE.txt) under the SIL Open Font License. See the [WebView2 license](WebView2-LICENSE.txt) and [operating guide](README.txt) for bundled components. Provider marks belong to their owners. Independent community project, not affiliated with Mojang or Microsoft.
+
+### Server icons in Desktop and Chrome
+
+With the launcher idle, select the picture beside the server name. Pick a preset or upload a PNG, JPEG or WebP up to 5 MB. The dashboard crops the center to 64 × 64 and stores it in server.json. Automatic restores the pack artwork, local server-icon.png or loader logo in that order. This changes launcher artwork only. Older tracked packs can fetch artwork from Modrinth or CurseForge (saved API key required for CurseForge). Requests to image hosts disclose your IP.
+
+Loader artwork comes from [Fabric](https://fabricmc.net/assets/logo.png), [NeoForged](https://neoforged.net/img/authors/neoforged.png) and [MinecraftForge](https://github.com/MinecraftForge). Marks belong to their owners.

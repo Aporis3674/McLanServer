@@ -1609,7 +1609,7 @@ function Get-CfgFlag($cfg, $name, $def) {
 }
 function Update-ServerJson($dir, $kv) {
     $f = Join-Path $dir 'server.json'
-    $cfg = Get-Content $f -Raw | ConvertFrom-Json
+    $cfg = Get-Content -LiteralPath $f -Encoding UTF8 -Raw | ConvertFrom-Json
     foreach ($k in $kv.Keys) { $cfg | Add-Member -NotePropertyName $k -NotePropertyValue $kv[$k] -Force }
     $json = $cfg | ConvertTo-Json -Depth 10
     Save-AtomicText $f $json
@@ -1804,7 +1804,7 @@ function Download-ModrinthVersion($v, $title) {
     $dest = New-TempPath '.mrpack'
     Download $file.url $dest
     Confirm-Artifact $dest $file.hashes.sha1
-    $script:packRef=@{path=$dest;id=$v.project_id;version=$v.id;label=$v.version_number}
+    $script:packRef=@{path=$dest;id=$v.project_id;icon=$(if($script:selectedPackImage.id -ceq [string]$v.project_id){$script:selectedPackImage.icon});version=$v.id;label=$v.version_number}
     return $dest
 }
 
@@ -2004,7 +2004,7 @@ function Download-CfVersion($modId, $f, $title) {
         if (-not $url) { throw 'CurseForge did not provide a download URL.' }
         Download $url $dest
         Confirm-Artifact $dest ($f.hashes | Where-Object algo -eq 1 | Select-Object -First 1).value
-        $script:packRef=@{path=$dest;id=$modId;version=$f.id;label=$f.displayName}
+        $script:packRef=@{path=$dest;id=$modId;icon=$(if($script:selectedPackImage.id -ceq [string]$modId){$script:selectedPackImage.icon});version=$f.id;label=$f.displayName}
         return $dest
     } catch {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
@@ -2066,14 +2066,15 @@ function Format-Hit($h) {
 }
 
 function Show-Art($hit){
- if($Bridge){
   $icon=$hit.Icon
   if(!$icon){$icon=$hit.icon_url}
   if(!$icon){$icon=$hit.logo.thumbnailUrl}
   if(!$icon){$icon=$hit.logo.url}
   if(!$icon){$icon=$hit.avatarUrl}
   $name=if($hit.Title){$hit.Title}else{$hit.name}
-  $Bridge.art=@{Icon=[string]$icon;Title=[string]$name;Source=[string]$hit.Source}
+  $script:selectedPackImage=@{id=[string]$hit.Id;icon=[string]$icon}
+  if($Bridge){
+   $Bridge.art=@{Icon=[string]$icon;Title=[string]$name;Source=[string]$hit.Source}
  }
 }
 function Get-PackArchive($hit) {
@@ -2734,7 +2735,7 @@ function Install-ModpackServer($archive,[switch]$StageOnly) {
         }
         Complete-Server $dir $info.Loader $info.Mc $lv $s ([ordered]@{ pack = $info.Name; packSource = $info.Kind })
         if($script:packRef.path -eq $archive){
-           Update-ServerJson $dir @{packProject=$script:packRef.id;packRelease=$script:packRef.version;packLabel=$script:packRef.label}
+           Update-ServerJson $dir @{packIcon=$script:packRef.icon;packProject=$script:packRef.id;packRelease=$script:packRef.version;packLabel=$script:packRef.label}
         }
     if ($optimize) { Enable-Optimization $dir $info.Mc $info.Loader }
         Write-Host "Players need the SAME modpack version on their client." -ForegroundColor Yellow

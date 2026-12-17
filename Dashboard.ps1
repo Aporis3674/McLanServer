@@ -42,6 +42,59 @@ function Read-LiveFile($path,$kind){
         return $cache[$kind].value
     }catch{return}
 }
+# Resolve older tracked packs without blocking the dashboard request loop.
+$script:packImages=@{}
+$script:imageJob=$null
+function Get-PackImage($cfg){
+    if($cfg.packIcon){return [string]$cfg.packIcon}
+    $id=[string]$cfg.packProject
+    $source=[string]$cfg.packSource
+    if(!$cfg.pack -or $id -cnotmatch '^[A-Za-z0-9]{1,32}$' -or $source -notin 'modrinth','curseforge'){return ''}
+    $key="$source/$id"
+    if($script:packImages.ContainsKey($key)){return $script:packImages[$key]}
+    if(!$script:imageJob){
+        $script:packImages[$key]=''
+        $script:imageJob=[powershell]::Create()
+        $script:imageKey=$key
+        [void]$script:imageJob.AddScript({
+            param($root,$src,$project)
+            $ErrorActionPreference='Stop'
+            . (Join-Path $root 'start-MinecraftServer.ps1') -LibraryOnly
+            if($src -eq 'modrinth'){return (Get-Json "$MR/project/$project").icon_url}
+            if($project -match '^\d+$'){
+                $script:CfKey=Read-CfKeyFile
+                if($script:CfKey){
+                    $logo=(Cf-Get "/mods/$project").data.logo
+                    if($logo.thumbnailUrl){return $logo.thumbnailUrl}
+                    return $logo.url
+                }
+            }
+        }).AddArgument($PSScriptRoot).AddArgument($source).AddArgument($id)
+        $script:imageRun=$script:imageJob.BeginInvoke()
+    }
+    return ''
+}
+function Finish-PackImage {
+    if($script:imageJob -and $script:imageRun.IsCompleted){
+        try {
+            $result=$script:imageJob.EndInvoke($script:imageRun)
+            if($result.Count){$script:packImages[$script:imageKey]=[string]$result[-1]}
+        }catch{Write-Verbose 'Pack image unavailable'}
+        finally{$script:imageJob.Dispose();$script:imageJob=$null;$script:nextScan=Get-Date}
+    }
+}
+function Read-ServerImage($path){
+    $file=Join-Path $path 'server-icon.png'
+    if([IO.File]::Exists($file)){
+        $item=Get-Item -LiteralPath $file
+        if($item.Length -le 32KB -and !($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+            $data=[Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+            if($data.StartsWith('iVBORw0KGgo')){return "data:image/png;base64,$data"}
+        }
+    }
+    return ''
+}
+
 function Read-Library {
     foreach ($item in Get-ChildItem -LiteralPath $ServersDir -Directory -EA SilentlyContinue) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint -or $item.Name.StartsWith('.')) {continue}
@@ -55,6 +108,7 @@ function Read-Library {
             $backups=@(Get-ChildItem -LiteralPath (Join-Path $path 'backups') -Filter '*.zip' -File -EA SilentlyContinue|Sort-Object LastWriteTime -Descending)
             $props=Join-Path $path 'server.properties'
             [pscustomobject]@{
+                customIcon=[string]$s.customIcon;packIcon=(Get-PackImage $s);localIcon=(Read-ServerImage $path)
                 disabled=[bool]$s.packDisabled;pack=[string]$s.pack;release=[string]$s.packLabel;name=$item.Name;loader=[string]$s.loader;mc=[string]$s.mc;ram=[int]$s.ramGB
                 port=[string](Get-Prop $props 'server-port' '25565')
                 players=[string](Get-Prop $props 'max-players' '20')
@@ -80,6 +134,7 @@ function Handle-Request($req,$role) {
     if($req.op -isnot [string]){throw 'Invalid operation'}
     if($role -ne 'Owner' -and $req.op -notin 'state','refresh','command'){throw 'Owner permission required.'}
     Finish-JobIfReady
+    Finish-PackImage
     if ((Get-Date) -ge $script:nextScan -or $req.op -eq 'refresh') {
         $script:servers=@(Read-Library)
         $script:nextScan=(Get-Date).AddSeconds(6)
@@ -92,6 +147,23 @@ function Handle-Request($req,$role) {
             Save-AtomicText $prefsPath $json
             $script:html=$script:html -replace "const savedUI='[A-Za-z0-9+/=]*'",("const savedUI='"+[Convert]::ToBase64String($utf.GetBytes($json))+"'")
             return @{saved=$true}
+        }
+        'serverIcon' {
+            if($ui.busy){throw 'Finish the current task first.'}
+            if($req.name -isnot [string] -or $req.icon -isnot [string]){throw 'Invalid icon'}
+            $known=$script:servers | Where-Object {$_.name -ceq $req.name} | Select-Object -First 1
+            if(!$known){throw 'Server not found.'}
+            $dir=Join-Path $ServersDir $known.name
+            foreach($item in @($dir,(Join-Path $dir 'server.json'))){
+                if((Get-Item -LiteralPath $item).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Invalid server path'}
+            }
+            if($req.icon -cnotin '','fabric','forge','neoforge','paper','vanilla','datapack','modpack','chest','flame','anvil'){
+                if($req.icon.Length -gt 32000 -or $req.icon -cnotmatch '^data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$'){throw 'Invalid icon'}
+                $bytes=[Convert]::FromBase64String($req.icon.Substring(22))
+                if([BitConverter]::ToString($bytes,12,12) -ne '49-48-44-52-00-00-00-40-00-00-00-40'){throw 'Invalid icon size'}
+            }
+            Update-ServerJson $dir @{customIcon=$req.icon}
+            $script:servers=@(Read-Library)
         }
         'begin' {
             if($req.action -isnot [string]){throw 'Invalid task'}
@@ -247,4 +319,4 @@ try {
         $pending=$remaining
         if($pending.Count -or $ui.busy){Start-Sleep -Milliseconds 30}else{Start-Sleep -Milliseconds 100}
     }
-} finally { $listener.Stop(); foreach ($p in $pending) { $p.c.Close() } }
+} finally { if($script:imageJob){$script:imageJob.Dispose()}; $listener.Stop(); foreach ($p in $pending) { $p.c.Close() } }

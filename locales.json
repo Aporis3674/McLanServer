@@ -178,7 +178,7 @@
 ["Checking cache for", "چک کردن کش برای", "Проверка кэша для", "正在检查缓存", "Cache prüfen für", "Caché de comprobación para", "Önbellek kontrol için kontrol etmek"],
 ["Checksum mismatch", "بررسی عدم تطابق", "Несоответствие контрольной суммы", "校验和不匹配", "Nichtübereinstimmung der Prüfsumme", "Desigualdad de la suma de comprobación", "Checksum yanlış"],
 ["Checksum unavailable:", "بررسی در دسترس نیست:", "Checksum недоступен:", "无法检查和 :", "Checksum nicht verfügbar:", "Checksum no disponible:", "Kontroller mevcut değildir:"],
-["Chest", "Chest", "Грудь", "胸围", "Brust", "Chest", "Göğüs"],
+["Chest", "صندوق", "Сундук", "箱子", "Truhe", "Cofre", "Sandık"],
 ["Choice", "انتخاب", "Выбор", "选择", "Wahlmöglichkeit", "Elección", "Seçim Seçenekleri"],
 ["Choose", "انتخاب", "Выбрать", "选择", "Auswählen", "Elegir", "Seç"],
 ["Choose a Minecraft version", "نسخه Minecraft را انتخاب کنید", "Выберите версию Minecraft", "选择《矿工手册》版本", "Wählen Sie eine Minecraft-Version", "Elija una versión Minecraft", "Bir Minecraft sürümünü seçin"],
@@ -1379,5 +1379,10 @@
 ["Full motion", "کامل", "Полная", "完整动画", "Vollständig", "Completa", "Tam"],
 ["Reduced motion", "کاهش‌یافته", "Минимальная", "减少动画", "Reduziert", "Reducida", "Azaltılmış"],
 ["Filter servers", "جست‌وجو در سرورها", "Поиск серверов", "搜索服务器", "Server filtern", "Filtrar servidores", "Sunucuları filtrele"],
-["Choose a server type to get started.", "برای شروع، نوع سرور را انتخاب کن.", "Выберите тип сервера, чтобы начать.", "选择服务器类型以开始。", "Wähle zuerst einen Servertyp.", "Elige un tipo de servidor para empezar.", "Başlamak için bir sunucu türü seçin."]
+["Choose a server type to get started.", "برای شروع، نوع سرور را انتخاب کن.", "Выберите тип сервера, чтобы начать.", "选择服务器类型以开始。", "Wähle zuerst einen Servertyp.", "Elige un tipo de servidor para empezar.", "Başlamak için bir sunucu türü seçin."],
+["Server icon", "آیکون سرور", "Значок сервера", "服务器图标", "Serversymbol", "Icono del servidor", "Sunucu simgesi"],
+["Upload image", "بارگذاری تصویر", "Загрузить изображение", "上传图片", "Bild hochladen", "Subir imagen", "Resim yükle"],
+["Automatic", "خودکار", "Автоматически", "自动", "Automatisch", "Automático", "Otomatik"],
+["Flame", "شعله", "Пламя", "火焰", "Flamme", "Llama", "Alev"],
+["Anvil", "سندان", "Наковальня", "铁砧", "Amboss", "Yunque", "Örs"]
 ]
