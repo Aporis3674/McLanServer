@@ -692,7 +692,8 @@ function ask(p,t){
 }
 let historyData=[],sampled=0;
 function sparkline(field,ink,limit){
- const v=historyData.map(x=>+x[field]||0);
+ const v=historyData.map(x=>x[field]).filter(Number.isFinite);
+ if(!v.length)return '';
  const max=Math.max(limit,...v);
  const pts=v.map((n,i)=>[(i+40-v.length)*4,32-30*n/max].join(',')).join(' ');
  return '<svg viewBox="0 0 156 34" style="width:100%;height:34px" preserveAspectRatio="none"><polygon points="'+(40-v.length)*4+',34 '+pts+' 156,34" fill="'+ink+'28"/><polyline points="'+pts+'" fill="none" stroke="'+ink+'" stroke-width="2"/></svg>'
@@ -848,10 +849,12 @@ function taskView(){
  const lines=(t.console?.length?t.console:t.lines)||[],bottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
  const value=lines.join('\n');if(!t.running&&log.textContent!=value){log.textContent=value;if(bottom)log.scrollTop=log.scrollHeight}
  $('#issue').textContent=t.issue||'';
- const m=t.running?'<span class="pill live">'+(t.stop?'Stopping…':'Running')+'</span><span class="pill">CPU '+esc(t.cpu??'—')+'%</span><span class="pill">RAM '+esc(t.ram??'—')+' MB</span>':t.busy?'<span class="spinner"></span> <small>Task in progress</small>':'';
+ const m=t.running?'<span class="pill live">'+(t.stop?'Stopping…':'Running')+'</span><span class="pill" dir="ltr">Java PID '+esc(t.javaPid??'—')+'</span><span class="pill" dir="ltr">CPU '+(t.cpu==null?'—':esc(t.cpu)+'%')+'</span><span class="pill" dir="ltr">RAM '+esc(t.ram??'—')+' MiB</span>':t.busy?'<span class="spinner"></span> <small>Task in progress</small>':'';
  if($('#metrics').innerHTML!=m)$('#metrics').innerHTML=m;
- if(t.running&&Date.now()-sampled>=1000){
-  sampled=Date.now();historyData.push({ram:t.ram,cpu:t.cpu});if(historyData.length>40)historyData.shift();
+ if(t.running&&sampled!==t.at){
+  sampled=t.at;
+  if(historyData.length&&historyData[historyData.length-1].pid!==t.javaPid)historyData=[];
+  if(t.javaPid)historyData.push({pid:t.javaPid,ram:t.ram,cpu:t.cpu});if(historyData.length>40)historyData.shift();
   $('#graphs').innerHTML='<div class="two" style="margin:15px 0"><div>'+sparkline('cpu','#b4a1ff',10)+'</div><div>'+sparkline('ram','#73e8b3',256)+'</div></div><small>LAN address &nbsp; '+esc(t.address)+'</small>'
  }
  if(t.running)modal.querySelector('[data-act=stop]').disabled=!!t.stop;
@@ -1072,8 +1075,8 @@ const extraPlayers=`<div id="faces" class="row"></div><div id="bars"></div>
 <div class="row"><select id="mode" aria-label="Game mode"><option>survival</option><option>creative</option><option>spectator</option><option>adventure</option></select><button data-ctrl="mode">Set mode</button><button data-ctrl="teleport">Teleport</button><button data-ctrl="give">Give item</button><button data-ctrl="take">Take item</button><button data-ctrl="levels">XP level</button></div>
 <div class="row"><button data-ctrl="allow">Whitelist +</button><button data-ctrl="deny">Whitelist −</button><button data-ctrl="showlist">Show whitelist</button><button data-ctrl="on">Enable whitelist</button><button data-ctrl="off">Disable whitelist</button></div>
 <div id="precise" hidden><div class="row"><button data-ctrl="hp">Set HP</button><button data-ctrl="food">Set food</button><button data-ctrl="xp">Set level &amp; reset XP bar</button><button data-ctrl="pause">Temporary restriction</button><button data-ctrl="pregen">Generate nearby chunks</button><button data-ctrl="cancel">Cancel generation</button></div><div id="slots"></div></div>`;
-const desk=`<div id="vitals" class="row wrap"></div><div id="alerts"></div>
-<details class="fold"><summary>World Manager · live map &amp; performance</summary><div id="profile"></div><div id="mapbox"><div class="row wrap" id="wmLive"></div><canvas width="320" height="320" id="map"></canvas><div id="legend"></div></div><button id="samples">Export history CSV</button></details>
+const desk=`<div id="vitals" class="row wrap"></div><div id="alerts" role="status"></div>
+<details class="fold"><summary>World Manager · live map &amp; performance</summary><div id="probeControls" hidden><button type="button" id="probe">Measure TPS</button> <small>Runs time query gametime every 10 seconds. Replies appear in the log.</small></div><div id="profile"></div><div id="mapbox"><div class="row wrap" id="wmLive"></div><canvas width="320" height="320" id="map"></canvas><div id="legend"></div></div><button id="samples">Export history CSV</button></details>
 <details class="fold"><summary>World controls</summary><div class="row wrap"><select id="clock"><option>day</option><option>noon</option><option>night</option><option>midnight</option></select><button data-ctrl="clock">Set time</button><select id="sky"><option>clear</option><option>rain</option><option>thunder</option></select><button data-ctrl="sky">Weather</button><button data-ctrl="seed">Seed</button><button data-ctrl="border">World border</button><button data-ctrl="center">Border center</button></div>
 <div class="row wrap"><input id="rule" list="ruleList" value="keepInventory"><datalist id="ruleList">${'keepInventory doMobSpawning doDaylightCycle doWeatherCycle doFireTick mobGriefing showDeathMessages naturalRegeneration doMobLoot doTileDrops fallDamage drowningDamage freezeDamage fireDamage randomTickSpeed playersSleepingPercentage spawnRadius'.split(' ').map(x=>'<option>'+x+'</option>').join('')}</datalist><input id="rval" list="bool" placeholder="Value"><datalist id="bool"><option>true</option><option>false</option></datalist><button data-ctrl="checkrule">Read</button><button data-ctrl="rule">Set game rule</button></div></details>
 <details class="fold"><summary>Chat &amp; announcements</summary><pre id="chat"></pre><div class="row wrap"><select id="format"><option>Chat</option><option>Broadcast</option><option>Title</option></select><input id="msg" placeholder="Message"><button data-ctrl="send">Send</button></div></details>
@@ -1099,6 +1102,8 @@ function remember(cmd){
  cmdHistory.push(cmd);if(cmdHistory.length>100)cmdHistory.shift();cursor=cmdHistory.length
 }
 function bindDesk(){
+ lastAt=0;
+ $('#probe').onclick=()=>api('tickProbe',{instance});
  if(consoleInstance!==instance){archive=[];cmdHistory=[];series=[];lastAt=0;consoleInstance=instance}
  lastLines=[];lastDetail=0;cursor=cmdHistory.length;
  const field=$('#command');field.setAttribute('list','hints');
@@ -1116,7 +1121,7 @@ function bindDesk(){
  $('#favorites').onchange=e=>field.value=e.target.value;
  $('#query').oninput=$('#severity').onchange=updateLog;
  $('#saveLog').onclick=()=>saveText('console.log',archive.join('\n'));
- $('#samples').onclick=()=>saveText('performance.csv','UTC,CPU,RAM_MB,TPS,MSPT,entities,mobs,chunks,free_GB\n'+series.join('\n'));
+ $('#samples').onclick=()=>saveText('performance.csv','UTC,CPU_percent,RAM_MiB,TPS,MSPT,entities,mobs,chunks,free_GiB,Java_PID,TPS_source,recent_lag_ms,recent_lag_ticks\n'+series.join('\n'));
  const ask=(title,pattern,def='')=>{let v=prompt(title,def);if(v==null)throw '';v=v.trim();if(!pattern.test(v))throw 'Check the entered value.';return v};
  const num=(label,max,min=1)=>{const n=Number(ask(label,/^\d+$/));if(n<min||n>max)throw 'Use '+min+' to '+max;return n};
  for(const b of modal.querySelectorAll('[data-ctrl]'))b.onclick=()=>{
@@ -1186,18 +1191,26 @@ function drawDesk(t,fresh){
  $('#precise').hidden=!d;
  $('#backupState').textContent=t.backupNote||'';$('#timer').textContent=t.timer||'';
  const now=Date.now();
+ const direct=Number.isFinite(d?.tps), tps=direct?d.tps:(t.tickProbe?t.estimatedTps:null);
+ const valid=Number.isFinite(tps);
+ const tr=x=>localText(x,langs.indexOf(document.documentElement.lang)-1);
+ $('#probeControls').hidden=state.role!=='Owner'||(direct&&!t.tickProbe);
+ const probe=$('#probe'),caption=tr(t.tickProbe?'Stop measuring TPS':'Measure TPS');
+ if(probe.textContent!==caption)probe.textContent=caption;
+ probe.disabled=!!t.stop;
+ const warnings=[t.lagMs!=null?tr('Server lag')+' · '+t.lagMs+' ms / '+t.lagTicks+' ticks':'',t.cpu>90?tr('High CPU'):'',t.disk!=null&&t.disk<3?tr('Low disk space'):'',(valid&&tps<18)||d?.mspt>50?tr('Slow ticks'):''].filter(Boolean).join(' · ');
+ if($('#alerts').textContent!==warnings)$('#alerts').textContent=warnings;
+ const metrics=['TPS '+(valid?(direct?'':'≈ ')+tps.toFixed(2):'—')];
+ if(d)metrics.push('MSPT '+(Number.isFinite(d.mspt)?d.mspt.toFixed(2):'—'),'Entities '+d.entities,'Mobs '+d.mobs,'Chunks '+d.chunks);
+ metrics.push('Disk free '+(t.disk??'—')+' GiB');
+ $('#vitals').innerHTML=metrics.map(m=>'<span class="pill" dir="ltr">'+esc(m)+'</span>').join('');
  if(now-lastAt>2000){
   lastAt=now;
-  series.push([new Date().toISOString(),t.cpu,t.ram,d?.tps,d?.mspt,d?.entities,d?.mobs,d?.chunks,t.disk].join(','));
+  series.push([new Date().toISOString(),t.cpu,t.ram,valid?tps:'',d?.mspt,d?.entities,d?.mobs,d?.chunks,t.disk,t.javaPid,direct?'LanDesk':valid?'gametime':'',t.lagMs,t.lagTicks].join(','));
   if(series.length>3600)series.shift();
-  const metrics=d?['TPS '+Math.min(20,Number(d.tps)).toFixed(2),'MSPT '+Number(d.mspt).toFixed(2),'Entities '+d.entities,'Mobs '+d.mobs,'Chunks '+d.chunks]:[];
-  metrics.push('Disk free '+(t.disk??'—')+' GB');
-  $('#vitals').innerHTML=metrics.map(m=>'<span class="pill">'+esc(m)+'</span>').join('');
-  const cap=state.servers.find(s=>s.name===t.current)?.ram;
-  $('#alerts').textContent=[t.cpu>90?'High CPU':'',cap&&t.ram>cap*1024*.92?'High process memory relative to heap budget':'',t.disk!=null&&t.disk<3?'Low disk space':'',d&&(d.tps<18||d.mspt>50)?'Slow ticks':''].filter(Boolean).join(' · ');
   $('#profile').innerHTML='<small>Main thread samples / 100 · enable profiler in My servers</small><pre>'+esc((t.sample||[]).join('\n'))+'</pre>';
   $('#mapbox').hidden=!d;
-  if(!d)$('#profile').innerHTML+='<small>TPS, loaded terrain and slot editing require LanDesk on Paper. Enable it from My servers → Performance.</small>';
+  if(!direct&&t.tickProbe)$('#profile').innerHTML+='<small>≈ TPS is estimated from two server replies.</small>';
  }
  const current=$('#player').value.trim();
  const arr=d?d.players:roster.map(n=>[n]);

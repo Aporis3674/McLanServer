@@ -1384,5 +1384,10 @@
 ["Upload image", "بارگذاری تصویر", "Загрузить изображение", "上传图片", "Bild hochladen", "Subir imagen", "Resim yükle"],
 ["Automatic", "خودکار", "Автоматически", "自动", "Automatisch", "Automático", "Otomatik"],
 ["Flame", "شعله", "Пламя", "火焰", "Flamme", "Llama", "Alev"],
-["Anvil", "سندان", "Наковальня", "铁砧", "Amboss", "Yunque", "Örs"]
+["Anvil", "سندان", "Наковальня", "铁砧", "Amboss", "Yunque", "Örs"],
+["Measure TPS", "سنجش TPS", "Измерить TPS", "测量 TPS", "TPS messen", "Medir TPS", "TPS ölç"],
+["Stop measuring TPS", "توقف سنجش TPS", "Остановить замер TPS", "停止测量 TPS", "TPS-Messung stoppen", "Dejar de medir TPS", "TPS ölçümünü durdur"],
+["Server lag", "تأخیر سرور", "Задержка сервера", "服务器延迟", "Serververzögerung", "Retraso del servidor", "Sunucu gecikmesi"],
+["≈ TPS is estimated from two server replies.", "علامت ≈ یعنی TPS از دو پاسخ سرور تخمین زده شده است.", "≈ TPS рассчитан по двум ответам сервера.", "≈ TPS 根据两次服务器响应估算。", "≈ TPS wird aus zwei Serverantworten geschätzt.", "≈ TPS se estima con dos respuestas del servidor.", "≈ TPS iki sunucu yanıtından tahmin edilir."],
+["Runs time query gametime every 10 seconds. Replies appear in the log.", "هر ۱۰ ثانیه دستور time query gametime اجرا و پاسخ در لاگ ثبت می‌شود.", "Команда time query gametime каждые 10 секунд. Ответы видны в журнале.", "每 10 秒执行 time query gametime，结果会记入日志。", "Führt alle 10 Sekunden time query gametime aus. Antworten stehen im Log.", "Ejecuta time query gametime cada 10 segundos. Las respuestas aparecen en el registro.", "Her 10 saniyede time query gametime çalışır. Yanıtlar günlüğe kaydedilir."]
 ]

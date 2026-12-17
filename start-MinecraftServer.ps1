@@ -3051,6 +3051,10 @@ function Run-ServerJava($exe,$arguments,$cfg,$dir) {
             Initialize-RateLimit
             $jobHandle=[ServerRate]::Configure([uint32]$cfg.cpuLimit)
         }
+        . (Join-Path $Root 'monitor.ps1') -LibraryOnly
+        $latest=Join-Path $dir 'logs/latest.log'
+        $oldLog=Get-Item -LiteralPath $latest -ErrorAction SilentlyContinue
+        $meter=@{offset=[long]$oldLog.Length;created=$oldLog.CreationTimeUtc;partial=''}
         if (!$proc.Start()) { throw 'Java failed to start' }
         if ($jobHandle -ne [IntPtr]::Zero) {
             try { [ServerRate]::Apply($jobHandle,$proc.Handle) }
@@ -3059,6 +3063,8 @@ function Run-ServerJava($exe,$arguments,$cfg,$dir) {
         if ($Bridge) {
             $Bridge.current=Split-Path $dir -Leaf
             $Bridge.commands=[System.Collections.Concurrent.ConcurrentQueue[string]]::new()
+            $Bridge.telemetry=$null; $Bridge.tickProbe=$false
+            $Bridge.startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
             $Bridge.instance=[guid]::NewGuid().ToString('N')
             $Bridge.stop=$false; $Bridge.stopping=$false
             $interval=[int]$cfg.liveBackup
@@ -3087,22 +3093,42 @@ function Run-ServerJava($exe,$arguments,$cfg,$dir) {
                 try { $proc.StandardInput.WriteLine('stop'); $proc.StandardInput.Flush(); $Bridge.stopping=$true }
                 catch { $Bridge.stop=$false; Write-Warning $_ }
             }
-            if ($cfg.monitor -or $Bridge) {
-                try {
-                    $proc.Refresh()
-                    $now=$proc.TotalProcessorTime.TotalSeconds
-                    $rate=100*($now-$last)/([Environment]::ProcessorCount*$clock.Elapsed.TotalSeconds)
-                    $last=$now; $clock.Restart()
-                    if ($Bridge) {
-                        $Bridge.cpu=[math]::Round($rate,1); $Bridge.ram=[math]::Round($proc.WorkingSet64/1MB)
-                    } else { $host.UI.RawUI.WindowTitle='McLanServer | CPU {0:N1}% | RAM {1:N0} MB' -f $rate,($proc.WorkingSet64/1MB) }
-                } catch { Write-Log WARN "Monitor: $_" }
+            $seconds=$clock.Elapsed.TotalSeconds
+            if (($cfg.monitor -or $Bridge) -and $seconds-$last -ge 1) {
+                $last=$seconds
+                try { $m=Measure-JavaProcess $proc $meter $seconds } catch { $m=@{} }
+                try { Read-TickLog $meter $latest $seconds } catch { }
+                if ($null -ne $meter.lagAt -and $seconds-$meter.lagAt -lt 30) {
+                    $m.lagMs=$meter.lagMs; $m.lagTicks=$meter.lagTicks
+                }
+                if ($Bridge) {
+                    if ($Bridge.tickProbe -and !$Bridge.stop) {
+                        if ($seconds -ge $meter.nextProbe) {
+                            $meter.nextProbe=$seconds+10
+                            try {
+                                $proc.StandardInput.WriteLine('time query gametime')
+                                $proc.StandardInput.Flush()
+                                $meter.sent=$seconds
+                            } catch { $Bridge.tickProbe=$false; $Bridge.issue='Could not write to the server console.' }
+                        }
+                        if ($null -ne $meter.measured -and $seconds-$meter.measured -lt 20) { $m.estimatedTps=$meter.estimate }
+                    } else {
+                        $meter.sent=$null; $meter.previous=$null; $meter.measured=$null; $meter.nextProbe=0
+                    }
+                    $m.at=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+                    $Bridge.telemetry=$m
+                } else {
+                    $label=if ($m.javaPid) {"Java PID $($m.javaPid) | RAM $($m.ram) MiB"} else {'Java | ...'}
+                    if ($null -ne $m.cpu) { $label+=" | CPU $($m.cpu)%" }
+                    if ($m.lagMs) { $label+=" | Lag $($m.lagMs) ms / $($m.lagTicks) ticks" }
+                    try { $host.UI.RawUI.WindowTitle=$label } catch { }
+                }
             }
         }
         $script:LastExit=$proc.ExitCode
     } finally {
         if ($jobHandle -ne [IntPtr]::Zero) { [void][ServerRate]::CloseHandle($jobHandle) }
-        if ($Bridge) { $Bridge.running=$false; $Bridge.address='' }
+        if ($Bridge) { $Bridge.running=$false; $Bridge.telemetry=$null; $Bridge.tickProbe=$false; $Bridge.address='' }
         $proc.Dispose()
         if ($null -ne $title) { try { $host.UI.RawUI.WindowTitle=$title } catch { Write-Log WARN "$_" } }
     }

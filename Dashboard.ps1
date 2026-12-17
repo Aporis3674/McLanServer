@@ -221,6 +221,10 @@ function Handle-Request($req,$role) {
             if ($ui.instance -cne $req.instance) {throw 'Server changed.'}
             foreach ($line in $batch) { $queue.Enqueue($line) }
         }
+        'tickProbe' {
+            if (!$ui.running -or $ui.stop -or !$ui.instance -or $req.instance -cne $ui.instance) {throw 'Server stopped or changed. Reopen the console.'}
+            $ui.tickProbe=!$ui.tickProbe
+        }
         'stop' { if ($ui.running) { $ui.stop=$true } }
         'quit' { if ($ui.busy) {throw 'Finish the active task before closing.'}; $script:closing=$true }
         'refresh' {}
@@ -228,7 +232,11 @@ function Handle-Request($req,$role) {
         default {throw 'Unsupported request.'}
     }
     $snapshot=@{}
-    foreach ($key in 'busy','running','instance','prompt','art','action','current','lines','issue','progress','stop','backupNote','address','ram','cpu','pause','cancel') { $snapshot[$key]=$ui[$key] }
+    foreach ($key in 'busy','running','instance','prompt','art','action','current','lines','issue','progress','stop','backupNote','address','tickProbe','pause','cancel') { $snapshot[$key]=$ui[$key] }
+    $m=$ui.telemetry
+    if ($snapshot.running -and $m -and [math]::Abs([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()-[long]$m.at) -lt 6000) {
+        foreach ($key in 'javaPid','ram','cpu','lagMs','lagTicks','estimatedTps','at') { $snapshot[$key]=$m[$key] }
+    }
     if ($null -ne $ui.answer -or ($req.op -eq 'answer' -and $snapshot.prompt.id -eq $req.id)) { $snapshot.prompt=$null }
     if ($ui.running -and $ui.current) {
         $latest=Join-Path (Join-Path $ServersDir $ui.current) 'logs/latest.log'
@@ -238,7 +246,7 @@ function Handle-Request($req,$role) {
         try{
             if((Test-Path -LiteralPath $panel) -and (Get-Item -LiteralPath $panel).Length -lt 256KB){
                 $detail=Read-LiveFile $panel panel
-                if([Math]::Abs([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()-[long]$detail.at) -lt 12000){$snapshot.detail=$detail}
+                if([long]$detail.at -ge $ui.startedAt -and [Math]::Abs([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()-[long]$detail.at) -lt 12000){$snapshot.detail=$detail}
             }
             $sample=Join-Path $directory 'landesk-samples.txt'
             if((Test-Path -LiteralPath $sample) -and (Get-Item -LiteralPath $sample).LastWriteTime -gt (Get-Date).AddSeconds(-20)){$snapshot.sample=@(Get-Content -LiteralPath $sample -Encoding UTF8 -TotalCount 8)}
