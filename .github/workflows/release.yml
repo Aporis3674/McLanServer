@@ -1,0 +1,66 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate scripts and resources
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem *.ps1) {
+            $errors=$null
+            $null=[Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$null,[ref]$errors)
+            if ($errors) {throw ($errors -join ' ')}
+          }
+          $page=Get-Content dashboard.html -Raw
+          [regex]::Match($page,'(?s)<script>(.*?)</script>').Groups[1].Value | node --check
+          if ($LASTEXITCODE) {throw 'Dashboard syntax error'}
+          $dict=Get-Content locales.json -Raw | ConvertFrom-Json
+          foreach ($row in $dict) {if ($row.Count -ne 7){throw 'Incomplete translation row'}}
+          foreach ($jar in Get-ChildItem *.jar) {
+            $hash=(Get-FileHash $jar.FullName).Hash
+            if (!(Select-String -Quiet -Path *.ps1 -Pattern $hash)) {throw "Unrecognized companion $jar"}
+          }
+      - name: Compile desktop and package
+        shell: pwsh
+        run: |
+          $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
+          $csc=Join-Path $vs 'MSBuild\Current\Bin\Roslyn\csc.exe'
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:grass.ico /out:McLanServer.exe /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Net.Http.dll Desktop.cs
+          if ($LASTEXITCODE) {throw 'Compilation failed'}
+          $app='McLanServer'
+          New-Item -ItemType Directory "$app/source" -Force
+          Copy-Item *.ps1,*.bat,*.jar,*.dll,*.txt,*.config,*.ico,*.svg,README.md,dashboard.html,locales.json,McLanServer.exe $app
+          Copy-Item *.java,Desktop.cs,plugin.yml "$app/source"
+          $zip='McLanServer-windows-x64.zip'
+          Compress-Archive $app $zip
+          "$((Get-FileHash $zip).Hash)  $zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            McLanServer-windows-x64.zip
+            SHA256SUMS.txt
+  publish:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --generate-notes McLanServer-windows-x64.zip SHA256SUMS.txt
