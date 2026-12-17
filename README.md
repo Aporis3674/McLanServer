@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="grass.svg" width="92" alt="McLanServer grass block">
+  <img src="minecraft.svg" width="92" alt="McLanServer grass block">
   <h1>McLanServer</h1>
   <p>Run a Minecraft Java server on your Windows PC. Manage worlds, mods and backups from one local dashboard.</p>
 
