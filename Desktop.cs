@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Text.RegularExpressions;
 using System.Reflection;
 [assembly:AssemblyTitle("McLanServer Desktop")]
-[assembly:AssemblyVersion("2.4.0.11")]
+[assembly:AssemblyVersion("2.4.0.12")]
 sealed class Desktop:Form {
  [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
  static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
@@ -34,7 +34,7 @@ sealed class Desktop:Form {
  }
  Desktop(){
   Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-  Text="McLanServer  /  Desktop   ·   RC11";Width=1300;Height=865;
+  Text="McLanServer  /  Desktop   ·   RC12";Width=1300;Height=865;
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(780,580);
   BackColor=Color.FromArgb(16,17,23);ForeColor=Color.White;
   label.Dock=DockStyle.Fill;label.TextAlign=ContentAlignment.MiddleCenter;

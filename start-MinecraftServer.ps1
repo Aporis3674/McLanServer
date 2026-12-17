@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Minecraft Java LAN Server Launcher v2.4.0-rc11
+# Minecraft Java LAN Server Launcher v2.4.0-rc12
 # Dual support: PowerShell 5.1 (Windows PowerShell) and 7+ (Core)
 # Complete rebuild: all Phase 1-8 fixes integrated.
 #   - Bug fixes (Forge installer, Download leak, Ctrl+C, client-mod, restore rollback)
@@ -75,7 +75,7 @@ Get-ChildItem $TmpDir -Recurse -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # ================================================================ CONSTANTS
-$UA = 'mc-lan-launcher/2.4.0-rc11'
+$UA = 'mc-lan-launcher/2.4.0-rc12'
 $MR = 'https://api.modrinth.com/v2'
 $CF = 'https://api.curseforge.com/v1'
 $SPIGET = 'https://api.spiget.org/v2'
@@ -93,7 +93,7 @@ $script:Java  = $null
 $script:PackCandidates = @()
 $script:LastExit = -1
 
-$SCRIPT_VERSION = '2.4.0-rc11'
+$SCRIPT_VERSION = '2.4.0-rc12'
 $IsPS7 = $PSVersionTable.PSVersion.Major -ge 7
 $Config = @{
     LogMaxBytes       = 5MB
@@ -1109,7 +1109,7 @@ function Show-Title($serverCount) {
     Write-Host '  ##   ##  ##   ##  ##  ##    ##    ## ## ####   ##  ##   ##  ##  # ##   ###  ##    ## ##' -ForegroundColor Gray
     Write-Host '  ##   ##  ##   ##  ##  ####  ####  ##  ##  ##   ##  ##   ##  ###  ###    ##  ####  ##  ##' -ForegroundColor DarkGray
     Write-Host ''
-    Write-Host '        J A V A   E D I T I O N   -   L A N   S E R V E R    v2.4.0-rc11' -ForegroundColor DarkGreen
+    Write-Host '        J A V A   E D I T I O N   -   L A N   S E R V E R    v2.4.0-rc12' -ForegroundColor DarkGreen
     Write-Host ('                    ' + ($splashes | Get-Random)) -ForegroundColor Yellow
     if ($null -ne $serverCount) { Write-Host ("  Servers: $serverCount") -ForegroundColor DarkGray }
 }

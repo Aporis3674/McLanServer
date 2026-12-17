@@ -1,6 +1,6 @@
-McLanServer 2.4.0 RC11 | Windows
+McLanServer 2.4.0 RC12 | Windows
 
-RC11 adds a settings drawer, overlay scrollbars, grass block icon and expanded language catalogs. Keep locales.json alongside the launcher.
+RC12 adds a settings drawer, overlay scrollbars, grass block icon and expanded language catalogs. Keep locales.json alongside the launcher.
 Chrome and Desktop: open Appearance for language, theme, accent, zoom,
 corner radius and compact mode. English is the default. Main labels are
 available in Persian (RTL), Russian, Simplified Chinese, German, Spanish

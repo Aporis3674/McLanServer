@@ -220,7 +220,7 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC11 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4 RC12 | Keep this window open. Use Exit in the dashboard."
     Write-Host $url
     if($Chrome){
         $paths=@("$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe","$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")
