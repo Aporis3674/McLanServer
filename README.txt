@@ -1,17 +1,22 @@
-McLanServer 2.4.0 RC12 | Windows
+McLanServer 2.4.0 RC13 | Windows
 
-RC12 adds a settings drawer, overlay scrollbars, grass block icon and expanded language catalogs. Keep locales.json alongside the launcher.
-Chrome and Desktop: open Appearance for language, theme, accent, zoom,
-corner radius and compact mode. English is the default. Main labels are
-available in Persian (RTL), Russian, Simplified Chinese, German, Spanish
-and Turkish. Technical prompts, some nested controls and the PowerShell
-console remain in English. The owner saves preferences to appearance.json.
+Keep locales.json and the launcher files together when extracting the ZIP.
+Open the palette in Chrome or Desktop to adjust theme, accent, scale,
+corners, density, landscape and motion. The system reduced-motion setting
+takes precedence. The dashboard uses no sound effects. Use Chrome.bat for
+the live browser interface. A raw HTML file gives a design preview only.
+In Console.bat choose option 7 for theme, density, motion and language.
+The owner saves preferences to appearance.json in the launcher data folder.
+Available languages include English, Persian (RTL), Russian, Simplified
+Chinese, German, Spanish and Turkish. Some technical messages use English.
+Main tasks run in the background. Open Settings > Task log for details.
 The Windows title bar follows the theme where supported by DWM. The
 Chrome title bar follows Chrome settings. WebView2 Runtime is required.
 
 Project icons use provider CDNs when available. External image requests
 reveal your IP to the host. Missing artwork falls back to local icons.
 Local JAR/ZIP paths and raw file URLs may have no project metadata.
+Manrope is bundled under the SIL OFL in Manrope-LICENSE.txt.
 Vazir Variable 30.1.0 is bundled under the SIL OFL in Vazir-LICENSE.txt.
 Provider glyphs from Simple Icons v13 (CC0), trademarks of their owners.
 Keep the entire installation folder together. Try a copy before upgrading.

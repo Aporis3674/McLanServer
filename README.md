@@ -7,7 +7,7 @@
 
 </div>
 
-![Right-to-left dashboard in the Berry theme](docs/home-fa.png)
+![McLanServer dashboard showing the sunset landscape and quick start](docs/home.png)
 
 ## Start playing
 
@@ -31,7 +31,17 @@ All three use PowerShell and the same installation data. Run one at a time. Use 
 - **Discover** builds on Modrinth and CurseForge. Choose versions, review declared dependencies and compare client and server content. Some providers require an API key.
 - **Manage worlds** with seeds, generator presets, imports, dimension tools and local recovery. Test destructive operations on a copy first.
 - **Inspect performance** with recent logs, resource charts and optional sampling. Install LanDesk on compatible Paper servers for live player slots, terrain and per-world controls.
-- **Personalize** theme, accent, scale, density, rounded corners and language. Open Appearance to switch between English, Persian, Russian, Simplified Chinese, German, Spanish and Turkish.
+
+## Make it yours
+
+The desktop and Chrome share the same interface. Use the **palette** at the top to open **Appearance**. Pick one of eight themes, choose a custom accent and adjust scale, corner radius and compact mode. The landscape controls switch between sunset, daylight and night. Full motion animates the water, chimney smoke and lights. Reduced motion keeps short fades. Off disables transitions. The dashboard respects the system reduced-motion preference. The new interface has no sound effects.
+
+- **Settings** opens the menu for launcher preferences, access roles, cache, refresh and exit. During a download you can use the inline pause button or open **Task log**. Questions and errors still open when they need input.
+- **My servers**, **Add-ons** and **Backups** share a filter when you have multiple servers. Search by name, loader, version or port. The filtered actions still target the original server.
+- **Console.bat** uses a numbered menu with arrow keys, Home, End, Page Up, Page Down, Enter and Esc. Choose **7 · Appearance** to change the theme, compact mode, motion or language. Text terminals use the closest console colors. Narrow or redirected terminals use a simple numbered list.
+- **Language** supports English, Persian, Russian, Simplified Chinese, German, Spanish and Turkish. Opening the dashboard via **Chrome.bat** loads the translation catalog and connects to the local launcher. Opening the raw HTML gives an English design preview only.
+
+The owner's settings are stored in `appearance.json` in the launcher data folder. Switch interfaces by exiting the current launcher first. You can copy this file when upgrading to another folder. **Reset appearance** restores the default English interface, Grove colors and sunset landscape.
 
 ![Appearance drawer with Persian controls](docs/appearance-fa.png)
 
@@ -47,14 +57,18 @@ If a download asks for a checksum, verify it against a trusted publisher digest.
 
 The [Windows workflow](.github/workflows/release.yml) validates PowerShell syntax, dashboard JavaScript, translation rows and bundled companion hashes. Roslyn compiles Desktop.cs on Windows with grass.ico. A manual run produces an artifact. Pushing a version tag publishes a prerelease with its SHA-256 digest after successful packaging. The Java companions are bundled with source and pinned hashes, not rebuilt by this workflow.
 
-This preview is unsigned. A passing build is not a gameplay test. Some translations are machine-assisted. Report missing or awkward labels with the language, screen and original text. Leave server names, raw game logs, file paths and commands intact.
+This preview is unsigned. Test a copy of your world before using the release for regular play. Some translations are machine-assisted. Report missing or awkward labels with the language, screen and original text. Leave server names, raw game logs, file paths and commands intact.
 
 ## فارسی
 
-از بخش Releases فایل ZIP ویندوز را دریافت و کامل استخراج کنید. فایل McLanServer.exe را باز کنید و در Appearance زبان فارسی را انتخاب کنید. قلم وزیر همراه برنامه است. منوی تنظیمات از کنارهٔ صفحه باز می‌شود. برای برگشت به تنظیمات اولیه از «بازنشانی ظاهر» استفاده کنید.
+فایل ZIP ویندوز را از بخش Releases بگیرید و همهٔ فایل‌ها را در یک پوشه استخراج کنید. برای برنامهٔ ویندوز از `McLanServer.exe`، برای مرورگر از `Chrome.bat` و برای پاورشل از `Console.bat` استفاده کنید.
+
+در برنامه و مرورگر روی آیکون پالت در نوار بالا بزنید و در بخش **Appearance** زبان فارسی را انتخاب کنید. در همین پنل، رنگ، اندازه، گوشه‌ها، منظره و میزان حرکت را تنظیم کنید. در پاورشل، گزینهٔ ۷ منوی اصلی زبان، پوسته، حرکت و چیدمان فشرده را تغییر می‌دهد. برنامه تنظیمات را در `appearance.json` ذخیره می‌کند.
+
+![صفحهٔ اصلی راست‌به‌چپ با قلم وزیر](docs/home-fa.png)
 
 پیش از ارتقا سرور را خاموش کنید و از پوشهٔ کامل آن کپی بگیرید. لینک مدیریت و کلیدهای دسترسی را برای دیگران نفرستید.
 
 ## Credits
 
-Vazir is distributed under the [SIL Open Font License](Vazir-LICENSE.txt). See the [WebView2 license](WebView2-LICENSE.txt) and [operating guide](README.txt) for bundled components. Provider marks belong to their owners. Independent community project, not affiliated with Mojang or Microsoft.
+The dashboard embeds [Vazir](Vazir-LICENSE.txt) and [Manrope](Manrope-LICENSE.txt) under the SIL Open Font License. See the [WebView2 license](WebView2-LICENSE.txt) and [operating guide](README.txt) for bundled components. Provider marks belong to their owners. Independent community project, not affiliated with Mojang or Microsoft.

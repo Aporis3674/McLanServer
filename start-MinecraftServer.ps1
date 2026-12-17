@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Minecraft Java LAN Server Launcher v2.4.0-rc12
+# Minecraft Java LAN Server Launcher v2.4.0-rc13
 # Dual support: PowerShell 5.1 (Windows PowerShell) and 7+ (Core)
 # Complete rebuild: all Phase 1-8 fixes integrated.
 #   - Bug fixes (Forge installer, Download leak, Ctrl+C, client-mod, restore rollback)
@@ -75,7 +75,7 @@ Get-ChildItem $TmpDir -Recurse -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # ================================================================ CONSTANTS
-$UA = 'mc-lan-launcher/2.4.0-rc12'
+$UA = 'mc-lan-launcher/2.4.0-rc13'
 $MR = 'https://api.modrinth.com/v2'
 $CF = 'https://api.curseforge.com/v1'
 $SPIGET = 'https://api.spiget.org/v2'
@@ -93,7 +93,7 @@ $script:Java  = $null
 $script:PackCandidates = @()
 $script:LastExit = -1
 
-$SCRIPT_VERSION = '2.4.0-rc12'
+$SCRIPT_VERSION = '2.4.0-rc13'
 $IsPS7 = $PSVersionTable.PSVersion.Major -ge 7
 $Config = @{
     LogMaxBytes       = 5MB
@@ -668,21 +668,72 @@ function Get-JsonCached($url, $ttlMinutes = 60, $headers = @{}) {
     }
 }
 
-function Show-Bar($got, $total) {
-    $w = 30; $fill = 0; $pct = 0
-    if ($total -gt 0) { $pct = [int][math]::Floor(100 * $got / $total); $fill = [int][math]::Floor($w * $got / $total) }
-    $mb = '{0:N1}' -f ($got / 1MB)
-    if ($total -gt 0) { $txt = ' {0,3}%  {1} / {2:N1} MB' -f $pct, $mb, ($total / 1MB) } else { $txt = " $mb MB" }
-    try {
-        $row = [Console]::CursorTop
-        [Console]::SetCursorPosition(0, $row)
-        Write-Host ('  ' + (' ' * $fill)) -NoNewline -BackgroundColor Green
-        Write-Host ((' ' * ($w - $fill)) + $txt.PadRight(30)) -NoNewline -ForegroundColor White -BackgroundColor DarkGray
-    } catch {
-        # Fallback: plain text on same line
-        Write-Host "`r  $txt" -NoNewline
+# Console and WebView use the same local appearance profile.
+$script:consoleThemes = [ordered]@{
+    Grove    = @('Green','DarkGreen')
+    Midnight = @('Cyan','DarkBlue')
+    Berry    = @('Magenta','DarkMagenta')
+    Graphite = @('White','DarkGray')
+    Dusk     = @('Magenta','DarkBlue')
+    Spruce   = @('Cyan','DarkGreen')
+    Ember    = @('Yellow','DarkRed')
+    Ocean    = @('Cyan','DarkCyan')
+}
+$script:consoleLook = [pscustomobject]@{}
+function Set-ConsolePalette {
+    $name = $script:consoleLook.theme
+    if (!$name -or !$script:consoleThemes.Contains([string]$name)) { $name='Grove' }
+    $script:terminalTheme = $name
+    $script:terminalAccent, $script:terminalSelection = $script:consoleThemes[$name]
+    $script:denseRows = $script:consoleLook.density -eq 'compact'
+    $script:animateBar = $script:consoleLook.motion -notin 'reduced','off'
+}
+Set-ConsolePalette
+
+function Edit-ConsoleLook {
+    $themes = @($script:consoleThemes.Keys)
+    while($true){
+        $pick = Menu 'Appearance' @('Theme','Compact layout','Motion','Language','Back')
+        if($pick -lt 0 -or $pick -eq 4){ return }
+        switch($pick){
+            0 { $key='theme'; $choices=$themes; $labels=$themes; $current=$script:terminalTheme }
+            1 { $key='density'; $choices=@('normal','compact'); $labels=@('Default','Compact layout'); $current=$script:consoleLook.density }
+            2 { $key='motion'; $choices=@('on','reduced','off'); $labels=@('Full motion','Reduced motion','Off'); $current=$script:consoleLook.motion }
+            3 { $key='lang'; $choices=@('en','fa','ru','zh','de','es','tr'); $labels=@('English','فارسی','Русский','简体中文','Deutsch','Español','Türkçe'); $current=$script:consoleLook.lang }
+        }
+        $index = Menu (@('Theme','Compact layout','Motion','Language')[$pick]) $labels ([array]::IndexOf($choices, $current))
+        if($index -lt 0){ continue }
+        $script:consoleLook | Add-Member -NotePropertyName $key -NotePropertyValue $choices[$index] -Force
+        if($key -eq 'theme'){ $script:consoleLook.PSObject.Properties.Remove('accent') }
+        Save-AtomicText (Join-Path $Base 'appearance.json') ($script:consoleLook | ConvertTo-Json -Compress)
+        Set-ConsolePalette
+        if($key -eq 'lang'){ Set-ConsoleLanguage }
+        Show-Title
     }
 }
+function Show-Bar($got, $total, $rate = 0, $eta = '?') {
+    $mb = '{0:N1}' -f ($got / 1MB)
+    $known = $total -gt 0
+    $pct = if ($known) { [Math]::Min(100,[int][Math]::Floor(100.0*$got/$total)) } else { 0 }
+    $txt = if($known){ ' {0,3}%  {1} / {2:N1} MB' -f $pct,$mb,($total/1MB) }else{ " $mb MB" }
+    try {
+        if($rate -gt 0 -and [Console]::WindowWidth -ge 80) {
+            $txt += ('  {0,5:N1} MB/s' -f ($rate/1MB))
+            if($known){ $txt += ('  ETA {0,4}s' -f $eta) }
+        }
+        $size = [Math]::Min(34,[Console]::WindowWidth - $txt.Length - 8)
+        if ($size -lt 10 -or !(Test-Interactive)) { Write-Host ("`r  "+$txt) -NoNewline; return }
+        $fill = [int][Math]::Floor($size*$pct/100)
+        $bar = ('━' * $fill) + ('┈' * ($size-$fill))
+        if(!$known -and $script:animateBar){
+            $pos=[int](([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 120) % ($size-4))
+            $bar=$bar.Remove($pos,4).Insert($pos,'━━━━')
+        }
+        Write-Host ("`r  "+$bar) -NoNewline -ForegroundColor $script:terminalAccent
+        Write-Host $txt.PadRight([Math]::Min(62,[Console]::WindowWidth-$size-4)) -NoNewline -ForegroundColor White
+    } catch { Write-Host ("`r  "+$txt) -NoNewline }
+}
+
 
 # ================================================================ NETWORK (E1, E2)
 if ($options.proxy) {
@@ -754,7 +805,7 @@ function Download($url, $dest) {
                     if ((Test-Interactive) -and [Console]::KeyAvailable) {
                         $key=[Console]::ReadKey($true).Key
                         if ($key -eq 'P') {
-                            $clock.Stop(); Write-Host 'Paused. Press P or Esc.'
+                            $clock.Stop(); Write-Host ''; Write-Host 'Paused. Press P or Esc.' -ForegroundColor $script:terminalAccent
                             do { $key=[Console]::ReadKey($true).Key } until ($key -in 'P','Escape')
                             $clock.Start()
                         }
@@ -762,7 +813,7 @@ function Download($url, $dest) {
                     }
                     $rate=($got-$offset)/[math]::Max(0.01,$clock.Elapsed.TotalSeconds)
                     $eta=if ($total) { [int](($total-$got)/$rate) } else { '?' }
-                    Write-Progress -Activity 'Downloading' -Status ('{0:N1} MB / {1:N1} MB | {2:N2} MB/s | ETA {3}s' -f ($got/1MB),($total/1MB),($rate/1MB),$eta)
+                    if(!$Bridge -and (Test-Interactive)){Show-Bar $got $total $rate $eta}
                     $last=Get-Date
                 }
             }
@@ -781,7 +832,6 @@ function Download($url, $dest) {
             }
         } finally {
             if ($Bridge) { $Bridge.progress=$null; $Bridge.pause=$false }
-            Write-Progress -Activity Downloading -Completed
             if ($out) { $out.Dispose() }
             if ($in) { $in.Dispose() }
             if ($resp) { $resp.Dispose() }
@@ -992,80 +1042,88 @@ function Ask($prompt, $default) {
 }
 
 function Menu-Plain($title, $items) {
-    Write-Host "`n== $title ==" -ForegroundColor Cyan
-    for ($i = 0; $i -lt $items.Count; $i++) { Write-Host ("  {0}) {1}" -f ($i + 1), $items[$i]) }
-    Write-Host "  (type 'exit' or 0 to go back)" -ForegroundColor DarkGray
+    Write-Host ("`n  ◆  "+$title) -ForegroundColor $script:terminalAccent
+    for ($i=0; $i -lt $items.Count; $i++) {
+        Write-Host ('  {0,2}  ' -f ($i+1)) -NoNewline -ForegroundColor $script:terminalAccent
+        Write-Host $items[$i]
+    }
+    Write-Host ('   0  '+(Local-Label 'Back')) -ForegroundColor Gray
     while ($true) {
-        $n = (Read-Host 'Choose').Trim()
-        if ($n -match '^(exit|quit|q|0)$') { return -1 }
-        if ($n -match '^\d+$' -and [int]$n -ge 1 -and [int]$n -le $items.Count) { return [int]$n - 1 }
+        $answer = Read-Host (Local-Label 'Choose')
+        if ($null -eq $answer -or $answer.Trim() -match '^(exit|quit|q|0)$') { return -1 }
+        $n=0
+        if ([int]::TryParse($answer.Trim(),[ref]$n) -and $n -ge 1 -and $n -le $items.Count) { return ($n - 1) }
     }
 }
 
-function Menu($title, $items, $start = 0) {
-    if($script:localizedLabels){$title=Local-Label $title;$items=@($items|ForEach-Object {Local-Label "$_"})}
-    $items = @($items)
+# Measure double-width glyphs when the host supports it; clip without splitting a surrogate pair.
+function Format-MenuRow([string]$label,[int]$width){
+    $label = $label -replace '[\x00-\x1f]',' '
+    $count = $label.Length
+    try { $count = $Host.UI.RawUI.LengthInBufferCells($label) } catch {}
+    if($count -le $width) { return $label + (' ' * ($width-$count)) }
+    $used=0; $out=''
+    $chars=[Globalization.StringInfo]::GetTextElementEnumerator($label)
+    while ($chars.MoveNext()){
+        $ch=$chars.GetTextElement()
+        $cells=$ch.Length
+        try { $cells=$Host.UI.RawUI.LengthInBufferCells($ch) } catch {}
+        if($used+$cells -gt ($width-1)){ break }
+        $out+=$ch; $used+=$cells
+    }
+    return $out+'…'+(' ' * ($width-$used-1))
+}
 
-    if (-not (Test-Interactive)) { return (Menu-Plain $title $items) }
-    $escPattern = "`e\[[0-9;]*[a-zA-Z]"
-    $plainItems = @($items | ForEach-Object { [regex]::Replace("$_", $escPattern, '') })
-    $plainTitle = [regex]::Replace("$title", $escPattern, '')
-    $maxLen = 0
-    foreach ($item in $plainItems) { if ($item.Length -gt $maxLen) { $maxLen = $item.Length } }
-    $sel = [math]::Min([math]::Max([int]$start, 0), [math]::Max($items.Count - 1, 0))
-    $off = 0; $done = $false; $result = -1; $renderFailed = $false
+function Menu($title, $items, $start = 0) {
+    $title = Local-Label $title
+    $items = @($items | ForEach-Object { (Local-Label "$_") -replace '\x1b\[[0-9;]*[a-zA-Z]','' })
+    if(!$items.Count){ return -1 }
+    if (!(Test-Interactive) -or [Console]::WindowWidth -lt 38 -or [Console]::WindowHeight -lt 12) { return (Menu-Plain $title $items) }
+    $sel=[Math]::Min([Math]::Max([int]$start,0),$items.Count-1)
+    $off=0; $done=$false; $result=-1; $renderFailed=$false
     try {
-        $winW = [Console]::WindowWidth
-        $winH = [Console]::WindowHeight
-        $w = [math]::Min([math]::Max($maxLen + 6, 44), [math]::Max($winW - 8, 30))
-        $center = ($maxLen -le 46)
-        $rowsPer = if ($items.Count -le 6) { 2 } else { 1 }
-        $page = [int][math]::Min([math]::Max($items.Count, 1), [math]::Max([math]::Floor(($winH - 10) / $rowsPer), 3))
-        $displayTitle = $plainTitle
-        if ($plainTitle.Length -gt $w - 4) { $displayTitle = $plainTitle.Substring(0, [math]::Max(0, $w - 7)) + '...' }
-        Write-Host ''
-        Write-Host ('  ' + $displayTitle) -ForegroundColor Yellow
-        Write-Host ('  ' + ('=' * [math]::Min($displayTitle.Length, $w))) -ForegroundColor DarkYellow
-        Write-Host '  Up/Down: move   Enter: select   1-9: quick pick   Esc: back' -ForegroundColor DarkGray
-        $reserve = $page * $rowsPer + 1
-        if ($reserve -ge [Console]::CursorTop) {
-            try { [Console]::CursorVisible = $true } catch { if (Get-Command Write-Log -EA SilentlyContinue) { Write-Log WARN "$($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)" } else { Write-Warning $_.Exception.Message } }
-            return (Menu-Plain $title $items)
-        }
-        1..$reserve | ForEach-Object { Write-Host '' }
-        $top = [Console]::CursorTop - $reserve
-        [Console]::CursorVisible = $false
-        while ($true) {
-            # Terminal dimensions may change after ReadKey; recompute bounds each frame.
-            $winW = [Console]::WindowWidth
-            $winH = [Console]::WindowHeight
-            $w = [math]::Min([math]::Max($maxLen + 6, 44), [math]::Max($winW - 8, 30))
-            $rowsPer = if ($items.Count -le 6) { 2 } else { 1 }
-            $page = [int][math]::Min([math]::Max($items.Count, 1), [math]::Max([math]::Floor(($winH - 10) / $rowsPer), 3))
-            if ($top -lt 0 -or $top -ge $winH -or $w -gt $winW) { throw 'Terminal dimensions changed beyond the current menu layout.' }
-            if ($sel -lt $off) { $off = $sel } elseif ($sel -ge $off + $page) { $off = $sel - $page + 1 }
-            [Console]::SetCursorPosition(0, $top)
-            for ($r = 0; $r -lt $page; $r++) {
-                $idx = $off + $r
-                $text = if ($idx -ge 0 -and $idx -lt $items.Count) { "$($items[$idx])" } else { '' }
-                $visible = if ($idx -ge 0 -and $idx -lt $plainItems.Count) { $plainItems[$idx] } else { '' }
-                if ($visible.Length -gt $w - 4) { $visible = $visible.Substring(0, [math]::Max(0, $w - 7)) + '...'; $text = $visible }
-                if ($center) { $left = [int][math]::Floor(($w - $visible.Length) / 2); $line = (' ' * [math]::Max(0,$left)) + $text; $lineVisibleLen = [math]::Max(0,$left) + $visible.Length }
-                else { $line = '  ' + $text; $lineVisibleLen = 2 + $visible.Length }
-                if ($lineVisibleLen -gt $w) { $line = $visible.Substring(0, [math]::Min($visible.Length,$w)); $lineVisibleLen = $line.Length }
-                $line += ' ' * [math]::Max(0, $w - $lineVisibleLen)
-                Write-Host '  ' -NoNewline
-                if ($idx -eq $sel) { Write-Host $line -NoNewline -ForegroundColor Yellow -BackgroundColor DarkGreen }
-                elseif ($text -match 'Mismatch|Client only') { Write-Host $line -NoNewline -ForegroundColor Red }
-                elseif ($text -match 'Unknown') { Write-Host $line -NoNewline -ForegroundColor Yellow }
-                elseif ($text -match 'MC\+Loader|Server OK') { Write-Host $line -NoNewline -ForegroundColor Green }
-                else { Write-Host $line -NoNewline -ForegroundColor White -BackgroundColor DarkGray }
-                Write-Host ''
-                if ($rowsPer -eq 2) { Write-Host '' }
+        $winW=[Console]::WindowWidth
+        $winH=[Console]::WindowHeight
+        $w=[Math]::Min(90,$winW-6)
+        $rowsPer=if(!$script:denseRows -and $items.Count -le 7 -and $winH -ge 26){2}else{1}
+        $page=[Math]::Min($items.Count,[int][Math]::Floor(($winH-8)/$rowsPer))
+        $reserve=$page*$rowsPer+3
+        # Reserve real lines before reading the cursor. Scrolling moves the anchor.
+        for($i=0;$i -lt $reserve;$i++){Write-Host ''}
+        $top=[Console]::CursorTop-$reserve
+        if($top -lt 0){throw 'No console space'}
+        [Console]::CursorVisible=$false
+        $hint=if($w -ge 56){'↑ ↓  '+(Local-Label 'Move')+'    Enter  '+(Local-Label 'Choose')+'    1-9    Esc  '+(Local-Label 'Back')}else{'↑ ↓   Enter   1-9   Esc'}
+        $rows=@{}
+        $last=@{}
+        while($true){
+            if($winW -ne [Console]::WindowWidth -or $winH -ne [Console]::WindowHeight){throw 'Terminal resized'}
+            if($sel -lt $off){$off=$sel}elseif($sel -ge $off+$page){$off=$sel-$page+1}
+            [Console]::SetCursorPosition(2,$top)
+            $counter=('{0} / {1}' -f ($sel+1),$items.Count)
+            Write-Host ((Format-MenuRow ('◆  '+$title) ($w-$counter.Length))+$counter) -ForegroundColor $script:terminalAccent -NoNewline
+            for($r=0;$r -lt $page;$r++){
+                $idx=$off+$r
+                $active=$idx -eq $sel
+                $id="$idx-$active"
+                if($last[$r] -eq $id){continue}
+                $last[$r]=$id
+                $text=$items[$idx]
+                $prefix=if($active){' ▸ '}else{'   '}
+                if(!$rows.ContainsKey($idx)){$rows[$idx]=Format-MenuRow ('{0,2}    {1}' -f ($idx+1),$text) ($w-3)}
+                $line=$prefix+$rows[$idx]
+                [Console]::SetCursorPosition(2,$top+1+$r*$rowsPer)
+                if($active){ Write-Host $line -NoNewline -ForegroundColor White -BackgroundColor $script:terminalSelection }
+                else{
+                    $color=if($text -match 'Mismatch|Client only'){'Red'}elseif($text -match 'Unknown'){'Yellow'}elseif($text -match 'MC\+Loader|Server OK'){'Green'}else{'Gray'}
+                    Write-Host $line -NoNewline -ForegroundColor $color
+                }
             }
-            $ind = if ($items.Count -gt $page) { "  $($sel + 1) / $($items.Count)" } else { '' }
-            Write-Host $ind.PadRight([math]::Max(0,$winW - 2)) -ForegroundColor DarkGray
-            if ($done) { break }
+            [Console]::SetCursorPosition(2,$top+$reserve-2)
+            Write-Host (Format-MenuRow $hint $w) -ForegroundColor $script:terminalAccent -NoNewline
+            [Console]::SetCursorPosition(0,$top+$reserve)
+
+            if($done){break}
             $k = [Console]::ReadKey($true)
             switch ($k.Key) {
                 'UpArrow'   { if ($sel -gt 0) { $sel-- } else { $sel = $items.Count - 1 } }
@@ -1092,26 +1150,25 @@ function Menu($title, $items, $start = 0) {
     if ($renderFailed) { return (Menu-Plain $title $items) }
     return $result
 }
-function Toast($title, $text) {
-    $w = [math]::Max($title.Length, $text.Length) + 4
-    Write-Host ('  +' + ('-' * $w) + '+') -ForegroundColor DarkYellow
-    Write-Host ('  | ' + $title.PadRight($w - 2) + ' |') -ForegroundColor Yellow
-    Write-Host ('  | ' + $text.PadRight($w - 2) + ' |') -ForegroundColor White
-    Write-Host ('  +' + ('-' * $w) + '+') -ForegroundColor DarkYellow
+function Toast($title,$text) {
+    Write-Host ("  ◆  "+(Local-Label $title)) -ForegroundColor $script:terminalAccent
+    Write-Host ("     "+$text) -ForegroundColor Gray
 }
 
 function Show-Title($serverCount) {
-    $splashes = @('Now with auto-diagnosis!','Creeper? Aw man.','Never dig straight down!','Cache enabled!','Works on LAN!','Import mods!','Edit configs!','Modpack-safe!','100% server-side!','Diamonds!')
     Write-Host ''
-    Write-Host '  ##   ##  ###  ##  ##  ####  ####  ####  ####  ##  ##   ##   ###  ###   ##  ####  #### ' -ForegroundColor Gray
-    Write-Host '  ### ###  ## # ##  ##  ##    ##    ## ## ## ##  #####    ##  ## #  ## #  ##  ##    ## ##' -ForegroundColor Gray
-    Write-Host '  ## # ##  ##  ### ###  ###   ###   ####  ##     ##  ##   ##  ##  # ##  # ##  ###   ####' -ForegroundColor Gray
-    Write-Host '  ##   ##  ##   ##  ##  ##    ##    ## ## ####   ##  ##   ##  ##  # ##   ###  ##    ## ##' -ForegroundColor Gray
-    Write-Host '  ##   ##  ##   ##  ##  ####  ####  ##  ##  ##   ##  ##   ##  ###  ###    ##  ####  ##  ##' -ForegroundColor DarkGray
+    if($script:denseRows -or [Console]::WindowWidth -lt 48){
+        Write-Host "  ◆  McLanServer   /   $script:terminalTheme" -ForegroundColor $script:terminalAccent
+    }else{
+        Write-Host '  ▄██████▄   ' -NoNewline -ForegroundColor $script:terminalAccent
+        Write-Host 'McLanServer' -ForegroundColor White
+        Write-Host '  █▀██▀▀██   ' -NoNewline -ForegroundColor $script:terminalAccent
+        Write-Host "Java Edition   /   $script:terminalTheme" -ForegroundColor Gray
+        Write-Host '  ▀▓▒▓▓▒▓▀   ' -NoNewline -ForegroundColor DarkYellow
+        Write-Host "v$SCRIPT_VERSION" -ForegroundColor DarkGray
+    }
+    if ($null -ne $serverCount) {Write-Host ('  '+(Local-Label 'My servers')+'  '+$serverCount) -ForegroundColor $script:terminalAccent}
     Write-Host ''
-    Write-Host '        J A V A   E D I T I O N   -   L A N   S E R V E R    v2.4.0-rc12' -ForegroundColor DarkGreen
-    Write-Host ('                    ' + ($splashes | Get-Random)) -ForegroundColor Yellow
-    if ($null -ne $serverCount) { Write-Host ("  Servers: $serverCount") -ForegroundColor DarkGray }
 }
 
 function Fmt-Num($n) {
@@ -5717,15 +5774,23 @@ function Show-ServerMenu($dir) {
 if ($LibraryOnly) { return }
 . (Join-Path $PSScriptRoot 'Studio.ps1')
 Enter-Launcher
-$script:localizedLabels=@{}
 try{
- $locale=([IO.File]::ReadAllText((Join-Path $Base 'appearance.json'))|ConvertFrom-Json).lang
- $index=[array]::IndexOf(@('en','fa','ru','zh','de','es','tr'),$locale)
- if($index -gt 0){
-  $rows=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'locales.json'))|ConvertFrom-Json
-  foreach($row in $rows){$script:localizedLabels[$row[0]]=$row[$index]}
- }
+    $file=Join-Path $Base 'appearance.json'
+    if([IO.File]::Exists($file) -and (Get-Item -LiteralPath $file).Length -lt 4096){
+        $savedLook=[IO.File]::ReadAllText($file)|ConvertFrom-Json
+        if($savedLook -is [pscustomobject]){ $script:consoleLook=$savedLook }
+    }
 }catch{}
+Set-ConsolePalette
+function Set-ConsoleLanguage {
+    $script:localizedLabels=@{}
+    $index=[array]::IndexOf(@('en','fa','ru','zh','de','es','tr'),$script:consoleLook.lang)
+    if($index -gt 0){
+        $rows=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'locales.json'))|ConvertFrom-Json
+        foreach($row in $rows){$script:localizedLabels[$row[0]]=$row[$index]}
+    }
+}
+Set-ConsoleLanguage
 Initialize-Log
 Clear-StaleCache
 Limit-Cache
@@ -5761,10 +5826,10 @@ $firstRun = $true
 while ($true) {
     $existing = @(Get-ChildItem $ServersDir -Directory -EA SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'server.json') })
     if ($firstRun) { try { [Console]::Clear() } catch { if (Get-Command Write-Log -EA SilentlyContinue) { Write-Log WARN "$($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)" } else { Write-Warning $_.Exception.Message } }; Show-Title $existing.Count; $firstRun = $false }
-    else { Write-Host "`n  ===== MINECRAFT LAN SERVER ===== (servers: $($existing.Count))" -ForegroundColor Green }
+    else { Write-Host ("`n  ◆  McLanServer   /   "+(Local-Label 'My servers')+"  $($existing.Count)") -ForegroundColor $script:terminalAccent }
 
     Limit-Cache
-    $choice=Menu 'Main Menu' @('Create New Server','Play Existing Server','Open Servers Folder','Cache management','Quit Game','Preferences')
+    $choice=Menu 'Main Menu' @('Create New Server','Play Existing Server','Open Servers Folder','Cache management','Quit Game','Preferences','Appearance')
     if ($choice -lt 0) { exit }
     try {
         switch ($choice) {
@@ -5792,6 +5857,7 @@ while ($true) {
             3 { Show-CacheMenu }
             4 { exit }
             5 { Open-Preferences }
+            6 { Edit-ConsoleLook }
         }
     } catch { Write-Err $_.Exception.Message }
 }

@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Text.RegularExpressions;
 using System.Reflection;
 [assembly:AssemblyTitle("McLanServer Desktop")]
-[assembly:AssemblyVersion("2.4.0.12")]
+[assembly:AssemblyVersion("2.4.0.13")]
 sealed class Desktop:Form {
  [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
  static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
@@ -34,14 +34,17 @@ sealed class Desktop:Form {
  }
  Desktop(){
   Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-  Text="McLanServer  /  Desktop   ·   RC12";Width=1300;Height=865;
+  Text="McLanServer   ·   Desktop   /   RC13";Width=1300;Height=865;
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(780,580);
-  BackColor=Color.FromArgb(16,17,23);ForeColor=Color.White;
+  BackColor=Color.FromArgb(14,18,22);ForeColor=Color.White;
   label.Dock=DockStyle.Fill;label.TextAlign=ContentAlignment.MiddleCenter;
-  label.Font=new Font("Segoe UI",14);label.Text="Starting McLanServer…";
+  label.Font=new Font("Segoe UI",14,FontStyle.Bold);
+  label.ForeColor=Color.FromArgb(171,237,147);
+  label.Text="McLanServer    /    Java Edition";
+  label.Paint+=(s,e)=>{if(Icon!=null)e.Graphics.DrawIcon(Icon,new Rectangle((label.Width-48)/2,label.Height/2-82,48,48));};
   web.DefaultBackgroundColor=BackColor;web.Dock=DockStyle.Fill;
   Controls.Add(web);Controls.Add(label);label.BringToFront();
-  HandleCreated+=(s,e)=>Tint("#101117");
+  HandleCreated+=(s,e)=>Tint("#0e1216");
   Shown+=Open;FormClosing+=ClosingWindow;
  }
  void Ui(Action a){if(!IsDisposed&&IsHandleCreated)BeginInvoke(a);}

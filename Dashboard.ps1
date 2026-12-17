@@ -86,8 +86,9 @@ function Handle-Request($req,$role) {
     }
     switch ($req.op) {
         'appearance' {
-            if($req.lang -notin 'en','fa','ru','zh','de','es','tr' -or $req.theme -notin 'Dusk','Ocean','Ember','Spruce','Midnight','Berry','Graphite' -or $req.accent -notmatch '^#[a-fA-F0-9]{6}$' -or $req.zoom -notin '90','100','110','120' -or $req.density -notin 'normal','compact' -or $req.motion -notin 'on','off' -or $req.shape -notin '4','12','22'){throw 'Invalid appearance'}
-            $json=($req|Select-Object lang,theme,accent,zoom,density,motion,shape|ConvertTo-Json -Compress)
+            if($req.lang -notin 'en','fa','ru','zh','de','es','tr' -or $req.theme -notin 'Grove','Dusk','Ocean','Ember','Spruce','Midnight','Berry','Graphite' -or $req.accent -notmatch '^#[a-fA-F0-9]{6}$' -or $req.zoom -notin '90','100','110','120' -or $req.density -notin 'normal','compact' -or $req.motion -notin 'on','reduced','off' -or ($req.scene -and $req.scene -notin 'sunset','daylight','night') -or $req.shape -notin '4','12','22'){throw 'Invalid appearance'}
+            if(!$req.scene){$req|Add-Member -NotePropertyName scene -NotePropertyValue 'sunset' -Force}
+            $json=($req|Select-Object lang,theme,accent,zoom,density,motion,shape,scene|ConvertTo-Json -Compress)
             Save-AtomicText $prefsPath $json
             $script:html=$script:html -replace "const savedUI='[A-Za-z0-9+/=]*'",("const savedUI='"+[Convert]::ToBase64String($utf.GetBytes($json))+"'")
             return @{saved=$true}
@@ -220,7 +221,7 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC12 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4 RC13 | Keep this window open. Use Exit in the dashboard."
     Write-Host $url
     if($Chrome){
         $paths=@("$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe","$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")
