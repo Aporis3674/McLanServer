@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Text.RegularExpressions;
 using System.Reflection;
 [assembly:AssemblyTitle("McLanServer Desktop")]
-[assembly:AssemblyVersion("2.4.0.14")]
+[assembly:AssemblyVersion("2.4.0.15")]
 sealed class Desktop:Form {
  [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
  static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
@@ -22,10 +22,10 @@ sealed class Desktop:Form {
   }catch(Exception){}
  }
  WebView2 web;
- bool opening,scheduled,failed;
- int failures;
- DateTime lastFailure;
- readonly Timer pulse=new Timer{Interval=300};
+ bool opening,failed,parked;
+ System.Threading.RegisteredWaitHandle registration;
+ readonly Timer idle=new Timer{Interval=4000};
+ readonly string signalName;
  readonly System.Threading.EventWaitHandle wake;
 
  readonly Label label=new Label();
@@ -42,13 +42,14 @@ sealed class Desktop:Form {
   bool first;
   using(var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\McLanServer-"+key,out first)){
    if(!first){signal.Set();return;}
-   Application.Run(new Desktop(signal));
+   Application.Run(new Desktop(signal,@"Local\McLanServer-"+key));
   }
  }
- Desktop(System.Threading.EventWaitHandle signal){
+ Desktop(System.Threading.EventWaitHandle signal,string name){
+  signalName=name;
   wake=signal;
   Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-  Text="McLanServer   ·   Desktop   /   RC14";Width=1300;Height=865;
+  Text="McLanServer   ·   Desktop   /   RC15";Width=1300;Height=865;
   StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(780,580);
   BackColor=Color.FromArgb(14,18,22);ForeColor=Color.White;
   label.Dock=DockStyle.Fill;label.TextAlign=ContentAlignment.MiddleCenter;
@@ -58,48 +59,73 @@ sealed class Desktop:Form {
   label.Paint+=(s,e)=>{if(Icon!=null)e.Graphics.DrawIcon(Icon,new Rectangle((label.Width-48)/2,label.Height/2-82,48,48));};
   Controls.Add(label);
   HandleCreated+=(s,e)=>Tint("#0e1216");
-  Shown+=(s,e)=>{pulse.Start();Open();};
-  pulse.Tick+=(s,e)=>{
-   if(!wake.WaitOne(0)||done)return;
-   if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
-   Show();Activate();
-   failures=0;
-   if(!opening&&!scheduled)CheckWindow();
+  Shown+=(s,e)=>{
+   registration=System.Threading.ThreadPool.RegisterWaitForSingleObject(wake,(state,timeout)=>Ui(ActivateWindow),null,System.Threading.Timeout.Infinite,false);
+   StartBackend();
   };
-  label.Click+=(s,e)=>{if(!opening&&!scheduled){failures=0;Open();}};
+  SizeChanged+=(s,e)=>UpdateVisibility();
+  idle.Tick+=(s,e)=>{idle.Stop();SuspendView();};
+  label.Click+=(s,e)=>{if(failed)Open();};
   FormClosing+=ClosingWindow;
-  FormClosed+=(s,e)=>pulse.Dispose();
+  FormClosed+=(s,e)=>{
+   done=true;
+   if(registration!=null)registration.Unregister(null);
+   idle.Dispose();backend.Dispose();
+  };
  }
- async void CheckWindow(){
-  if(failed||web==null){Open();return;}
-  if(entry==null)return;
-  var active=web;
+ void ActivateWindow(){
+  if(done||IsDisposed)return;
+  if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
+  Show();Activate();
+  if(failed||web==null)Open();
+  else if(!opening)web.Focus();
+ }
+ void UpdateVisibility(){
+  if(done||IsDisposed)return;
+  if(WindowState==FormWindowState.Minimized){
+   if(!parked){parked=true;idle.Start();}
+   return;
+  }
+  if(!parked)return;
+  idle.Stop();parked=false;
+  if(web==null){if(!failed)Open();return;}
+  if(opening||failed)return;
+  ResumeView(web);
+ }
+ void ResumeView(WebView2 active){
+  if(done||active!=web||IsDisposed)return;
   try{
-   var check=active.ExecuteScriptAsync("document.readyState");
-   if(await System.Threading.Tasks.Task.WhenAny(check,System.Threading.Tasks.Task.Delay(1500))==check &&
-      await check!="null"){if(active==web&&!done)active.Focus();return;}
-  }catch(Exception){}
-  if(!done&&!IsDisposed&&!scheduled&&active==web)Open();
+   var core=active.CoreWebView2;
+   active.Visible=true;
+   try{core.Resume();}catch(NotImplementedException){}
+   try{core.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Normal;}catch(Exception){}
+  }catch(Exception){Recover(active);}
+ }
+ async void SuspendView(){
+  var active=web;
+  if(done||!parked||opening||failed||active==null)return;
+  try{
+   var core=active.CoreWebView2;
+   active.Visible=false;
+   try{core.MemoryUsageTargetLevel=CoreWebView2MemoryUsageTargetLevel.Low;}catch(Exception){}
+   await core.TrySuspendAsync();
+  }catch(Exception){} // Older runtimes can still throttle a hidden controller.
+  if(!parked&&active==web&&!failed)ResumeView(active);
  }
  void Ui(Action a){
   try{if(!IsDisposed&&IsHandleCreated)BeginInvoke(a);}catch(InvalidOperationException){}
  }
  void Recover(WebView2 broken){
-  if(done||IsDisposed||broken!=web||scheduled)return;
+  if(done||IsDisposed||broken!=web||failed)return;
   failed=true;
+  label.Text="WebView2 stopped. Click here or reopen McLanServer.exe to reconnect.";
   label.Visible=true;label.BringToFront();
-  if(opening)return;
-  if((DateTime.UtcNow-lastFailure).TotalSeconds>30)failures=0;
-  lastFailure=DateTime.UtcNow;
-  if(++failures>3){
-   label.Text="WebView2 unavailable. Click to retry or reopen McLanServer.exe.";
-   return;
-  }
-  scheduled=true;
-  label.Text="Reconnecting to McLanServer...";
-  var retry=new Timer{Interval=700*failures};
-  retry.Tick+=(s,e)=>{retry.Dispose();scheduled=false;if(!done&&!IsDisposed)Open();};
-  retry.Start();
+  // A process exit is not a request to create another browser.
+  if(!opening)ReleaseView();
+ }
+ void ReleaseView(){
+  var old=web;web=null;
+  if(old!=null){Controls.Remove(old);try{old.Dispose();}catch(Exception){}}
  }
  void Navigate(){
   if(done||web==null||entry==null||failed||IsDisposed)return;
@@ -109,21 +135,20 @@ sealed class Desktop:Form {
   }catch(Exception){Recover(web);}
  }
  async void Open(){
-  if(opening||done||IsDisposed)return;
+  if(opening||done||IsDisposed||entry==null||parked)return;
   opening=true;failed=false;
   label.Text="McLanServer    /    Java Edition";
   label.Visible=true;label.BringToFront();
-  bool initialized=false;
-  var previous=web;
+  ReleaseView();
   var current=new WebView2();
   web=current;
   try{
-   if(previous!=null){Controls.Remove(previous);try{previous.Dispose();}catch(Exception){}}
    current.DefaultBackgroundColor=BackColor;current.Dock=DockStyle.Fill;
    Controls.Add(current);label.BringToFront();
    var data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"McLanServer","WebView");
    var env=await CoreWebView2Environment.CreateAsync(null,data);
-   await web.EnsureCoreWebView2Async(env);
+   if(done||IsDisposed)return;
+   await current.EnsureCoreWebView2Async(env);
    if(IsDisposed)return;
    web.CoreWebView2.WebMessageReceived+=(s,e)=>{if(origin!=null&&e.Source.StartsWith(origin,StringComparison.Ordinal)){try{Tint(e.TryGetWebMessageAsString());}catch(Exception){}}};
    web.CoreWebView2.Settings.AreDevToolsEnabled=false;
@@ -142,49 +167,50 @@ sealed class Desktop:Form {
     if(kind==CoreWebView2ProcessFailedKind.BrowserProcessExited||kind==CoreWebView2ProcessFailedKind.RenderProcessExited)
      Ui(()=>Recover(current));
    };
-   initialized=true;
-   if(started)return;
+  }catch(Exception ex){
+   if(done||IsDisposed)return;
+   failed=true;
+   label.Text="Check WebView2 Runtime. Click to retry.\n"+ex.Message;
+  }finally{
+   opening=false;
+   if(!done&&!IsDisposed){
+    if(failed)ReleaseView();
+    else {Navigate();if(parked)idle.Start();}
+   }
+  }
+ }
+ void StartBackend(){
+  try{
    var shell=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"PowerShell","7","pwsh.exe");
    if(!File.Exists(shell))shell=Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe");
    backend.StartInfo=new ProcessStartInfo(shell,"-NoLogo -NoProfile -ExecutionPolicy Bypass -File \""+Path.Combine(folder,"Dashboard.ps1")+"\" -NoBrowser -DesktopHost"){
     UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=folder,RedirectStandardError=true,RedirectStandardOutput=true
    };
+   backend.StartInfo.EnvironmentVariables["MCLAN_DESKTOP_SIGNAL"]=signalName;
    backend.OutputDataReceived+=(s,e)=>{
     if(e.Data==null||entry!=null)return;
     var m=Regex.Match(e.Data,@"^(http://127\.0\.0\.1:[0-9]+/)#[a-f0-9]{64}$");
     if(m.Success){
-     entry=m.Value;origin=m.Groups[1].Value;
-     Ui(()=>{if(!opening)Navigate();});
+     Ui(()=>{if(entry==null){entry=m.Value;origin=m.Groups[1].Value;Open();}});
     }
    };
    backend.ErrorDataReceived+=(s,e)=>{if(e.Data!=null&&problem.Length<800)problem+=e.Data+"\n";};
    backend.EnableRaisingEvents=true;
    backend.Exited+=(s,e)=>Ui(()=>{
     done=true;
+    if(IsDisposed)return;
     if(backend.ExitCode!=0)MessageBox.Show("Launcher stopped.\n"+problem,"McLanServer");
     Close();
    });
    started=backend.Start();backend.BeginOutputReadLine();backend.BeginErrorReadLine();
   }catch(Exception ex){
-   if(done||IsDisposed)return;
-   if(started||!initialized){
-    failed=true;
-    if(failures>=3)label.Text="Check WebView2 Runtime. Click to retry.\n"+ex.Message;
-   }else{
-    MessageBox.Show(ex.Message,"McLanServer");Close();
-   }
-  }finally{
-   opening=false;
-   if(!done&&!IsDisposed){
-    if(failed)Recover(current);
-    else if(entry!=null)Navigate();
-   }
+   done=true;MessageBox.Show(ex.Message,"McLanServer");Close();
   }
  }
  async void ClosingWindow(object sender,FormClosingEventArgs e){
   if(done||!started)return;
   e.Cancel=true;
-  if(entry==null||failed||opening){e.Cancel=false;return;}
+  if(entry==null||failed||opening||web==null||parked){e.Cancel=false;return;}
   var active=web;
   try{
    string busy=await web.ExecuteScriptAsync("typeof state==='object' && !state.task.busy ? 'idle' : 'busy'");

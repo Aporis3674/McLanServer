@@ -347,7 +347,7 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC14 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4 RC15 | Keep this window open. Use Exit in the dashboard."
     if($sessionFile){
         $record=@{process=$PID;start=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString();url=$url;proof=$desktopProof} | ConvertTo-Json -Compress
         $encrypted=ConvertFrom-SecureString (ConvertTo-SecureString $record -AsPlainText -Force)
@@ -365,7 +365,16 @@ try {
     }elseif(!$NoBrowser){Start-Process $url}
     while (!$closing) {
         Finish-JobIfReady
-        if (!$ui.busy -and ((Get-Date)-$lastRequest).TotalMinutes -gt 5) { break }
+        if (!$ui.busy -and ((Get-Date)-$lastRequest).TotalMinutes -gt 5) {
+            # A suspended WebView sends no polls. Check the per-installation
+            # desktop handle without keeping it alive between checks.
+            if(!$DesktopHost -or !$env:MCLAN_DESKTOP_SIGNAL){break}
+            try {
+                $activeHost=[Threading.EventWaitHandle]::OpenExisting($env:MCLAN_DESKTOP_SIGNAL)
+                $activeHost.Dispose()
+                $lastRequest=Get-Date
+            } catch { break }
+        }
         while ($listener.Pending() -and $pending.Count -lt 12) { $pending+=@{c=$listener.AcceptTcpClient();at=Get-Date} }
         $remaining=@()
         foreach ($p in $pending) {

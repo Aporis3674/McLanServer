@@ -554,12 +554,14 @@ function landscape(){
  let timer=0,visible=false;
  function run(){
   clearInterval(timer);
-  if(visible&&!document.hidden&&canvas.isConnected&&motionMode()==='on')
+  if(visible&&!modal.open&&!document.hidden&&canvas.isConnected&&motionMode()==='on')
    timer=setInterval(()=>paint(performance.now()/1000),80)
  }
  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;run()});
+ const dialogObserver=new MutationObserver(run);
+ dialogObserver.observe(modal,{attributes:true,attributeFilter:['open']});
  paint(0);observer.observe(canvas);document.addEventListener('visibilitychange',run);
- stopScene=()=>{visible=false;clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',run)}
+ stopScene=()=>{dialogObserver.disconnect();visible=false;clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',run)}
 }
 const types={vanilla:['Vanilla','Classic survival','#9ad969','#7e503e','#53353d'],fabric:['Fabric','Lightweight mods','#f8dbac','#b48969','#79576b'],forge:['Forge','Modded worlds','#aabacb','#586177','#393854'],neoforge:['NeoForge','Modern modding','#ffa473','#c45c45','#783953'],paper:['Paper','Plugin servers','#9bbfff','#5477c6','#41477e'],modpack:['Modpack','Modrinth or CurseForge','#cf9dff','#975ddb','#634b98'],datapack:['Data pack','Vanilla with extras','#70e7d4','#398d87','#27616d']};
 function cube(key){
@@ -680,7 +682,7 @@ function render(force=false){
  $('#nav').innerHTML=owner?Object.entries(tabs).map(([k,[i,label]])=>button('page:'+k,i,label,page===k?'on':'').replace('<button ',page===k?'<button aria-current="page" ':'<button ')).join(''):'';
  $('#settings').hidden=preview||!owner;
  $('#top').classList.toggle('restricted',!owner);
- $('#bottom').innerHTML=button('preferences','gear','Preferences')+button('access','shield','Access roles')+button('cache','cache','Cache')+button('refresh','refresh','Refresh')+(t.lines?.length||t.busy||t.issue?button('active','terminal','Task log'):'')+button('exit','power','Exit')+'<small>McLanServer &nbsp;·&nbsp; v2.4.0 RC14</small>';
+ $('#bottom').innerHTML=button('preferences','gear','Preferences')+button('access','shield','Access roles')+button('cache','cache','Cache')+button('refresh','refresh','Refresh')+(t.lines?.length||t.busy||t.issue?button('active','terminal','Task log'):'')+button('exit','power','Exit')+'<small>McLanServer &nbsp;·&nbsp; v2.4.0 RC15</small>';
  if(!owner){
   view.innerHTML='<section class="box"><h2>'+esc(t.current||'No live server')+'</h2><p>Restricted session · '+esc(state.role)+'</p>'+(t.running?button('active','pulse','Open console','primary'):'')+'</section>';stopScene();return
  }
@@ -1350,7 +1352,20 @@ function drawDesk(t,fresh){
  if(state.role==='Owner')drawSlots(d)
 }
 
-async function watch(){await api();if(!ended)setTimeout(watch,document.hidden?2500:state.task.running?750:state.task.busy?380:2300)}
+let pollTimer,watching=false;
+async function watch(){
+ if(ended||watching||preview)return;
+ clearTimeout(pollTimer);watching=true;
+ try{await api()}finally{
+  watching=false;
+  if(!ended)pollTimer=setTimeout(watch,document.hidden?30000:state.task.running?(modal.open&&openKey==='running'?1000:3500):state.task.busy?650:4000)
+ }
+}
+document.addEventListener('visibilitychange',()=>{
+ if(preview||ended)return;
+ clearTimeout(pollTimer);
+ if(document.hidden)pollTimer=setTimeout(watch,30000);else watch()
+});
 look();
 new MutationObserver(events=>{for(const ev of events){if(ev.type==='characterData')translate(ev.target);else for(const node of ev.addedNodes)translate(node)}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 if(preview){
