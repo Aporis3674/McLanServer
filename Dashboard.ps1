@@ -1,8 +1,49 @@
 #requires -Version 5.1
-param([switch]$NoBrowser,[switch]$Chrome)
+param([switch]$NoBrowser,[switch]$Chrome,[switch]$DesktopHost)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'start-MinecraftServer.ps1') -LibraryOnly
-Enter-Launcher
+# Windows desktop sessions survive loss of the GUI. Only the same user can
+# decrypt the rendezvous file. The launcher lock still serializes all writers.
+$sessionFile=$null
+if($DesktopHost -and $env:OS -eq 'Windows_NT'){
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try { $key=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Base.ToUpperInvariant()))) }
+    finally { $sha.Dispose() }
+    $sessions=Join-Path $env:LOCALAPPDATA 'McLanServer\Sessions'
+    [void][IO.Directory]::CreateDirectory($sessions)
+    $sessionFile=Join-Path $sessions "$key.session"
+}
+function Resume-Desktop {
+    if(!$sessionFile -or ![IO.File]::Exists($sessionFile)){return}
+    $protected=ConvertTo-SecureString -String ([IO.File]::ReadAllText($sessionFile))
+    $record=[Net.NetworkCredential]::new('desktop',$protected).Password | ConvertFrom-Json
+    $owner=Get-Process -Id ([int]$record.process) -ErrorAction Stop
+    if([math]::Abs($owner.StartTime.ToUniversalTime().Ticks - [long]$record.start) -gt [TimeSpan]::TicksPerMillisecond*100 -or $owner.ProcessName -notin 'pwsh','powershell'){return}
+    if($record.url -cnotmatch '^(http://127\.0\.0\.1:[0-9]{1,5})/#[a-f0-9]{64}$'){return}
+    $probe=[Net.HttpWebRequest]::Create("$($Matches[1])/desktop-check")
+    $probe.Proxy=$null;$probe.AllowAutoRedirect=$false;$probe.Timeout=3000;$probe.ReadWriteTimeout=3000
+    $reply=$probe.GetResponse()
+    try {
+        if($reply.ContentLength -ne 32 -or $record.proof -cnotmatch '^[a-f0-9]{32}$'){return}
+        $reader=[IO.StreamReader]::new($reply.GetResponseStream())
+        if($reader.ReadToEnd() -cne $record.proof -or $owner.HasExited){return}
+    } finally { $reply.Dispose() }
+    Write-Host $record.url
+    $owner.WaitForExit()
+    exit 0
+}
+try { Enter-Launcher } catch {
+    if(!$sessionFile){throw}
+    $locked=$_
+    for($attempt=0;$attempt -lt 4;$attempt++){
+        try { Resume-Desktop } catch { }
+        Start-Sleep -Milliseconds 400
+        try { Enter-Launcher; break } catch { }
+    }
+    if(!$script:launcherHandle){throw $locked}
+}
+$desktopProof=[guid]::NewGuid().ToString('N')
+
 Initialize-Log
 Clear-StaleCache
 Limit-Cache
@@ -282,6 +323,11 @@ function Serve-Client($client) {
             if ($kv.Count -eq 2) { $headers[$kv[0]]=$kv[1].Trim() }
         }
         if ("http://$($headers.Host)" -ne $origin) { Respond $net '403 Forbidden' text/plain 'Denied';return }
+        if ($sessionFile -and $first -eq 'GET /desktop-check HTTP/1.1') {
+            Respond $net '200 OK' text/plain $desktopProof
+            $script:lastRequest=Get-Date
+            return
+        }
         if ($first -eq 'GET / HTTP/1.1') {Respond $net '200 OK' text/html $html;return}
         $role=$null
         $token=$headers['X-Session']
@@ -301,7 +347,12 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC13 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4 RC14 | Keep this window open. Use Exit in the dashboard."
+    if($sessionFile){
+        $record=@{process=$PID;start=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString();url=$url;proof=$desktopProof} | ConvertTo-Json -Compress
+        $encrypted=ConvertFrom-SecureString (ConvertTo-SecureString $record -AsPlainText -Force)
+        [IO.File]::WriteAllText($sessionFile,$encrypted)
+    }
     Write-Host $url
     if($Chrome){
         $paths=@("$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe","$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")
@@ -327,4 +378,6 @@ try {
         $pending=$remaining
         if($pending.Count -or $ui.busy){Start-Sleep -Milliseconds 30}else{Start-Sleep -Milliseconds 100}
     }
-} finally { if($script:imageJob){$script:imageJob.Dispose()}; $listener.Stop(); foreach ($p in $pending) { $p.c.Close() } }
+} finally {
+    if($sessionFile){try{[IO.File]::Delete($sessionFile)}catch{}}
+    if($script:imageJob){$script:imageJob.Dispose()}; $listener.Stop(); foreach ($p in $pending) { $p.c.Close() } }

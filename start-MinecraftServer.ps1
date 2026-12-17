@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Minecraft Java LAN Server Launcher v2.4.0-rc13
+# Minecraft Java LAN Server Launcher v2.4.0-rc14
 # Dual support: PowerShell 5.1 (Windows PowerShell) and 7+ (Core)
 # Complete rebuild: all Phase 1-8 fixes integrated.
 #   - Bug fixes (Forge installer, Download leak, Ctrl+C, client-mod, restore rollback)
@@ -75,7 +75,7 @@ Get-ChildItem $TmpDir -Recurse -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # ================================================================ CONSTANTS
-$UA = 'mc-lan-launcher/2.4.0-rc13'
+$UA = 'mc-lan-launcher/2.4.0-rc14'
 $MR = 'https://api.modrinth.com/v2'
 $CF = 'https://api.curseforge.com/v1'
 $SPIGET = 'https://api.spiget.org/v2'
@@ -93,7 +93,7 @@ $script:Java  = $null
 $script:PackCandidates = @()
 $script:LastExit = -1
 
-$SCRIPT_VERSION = '2.4.0-rc13'
+$SCRIPT_VERSION = '2.4.0-rc14'
 $IsPS7 = $PSVersionTable.PSVersion.Major -ge 7
 $Config = @{
     LogMaxBytes       = 5MB
