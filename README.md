@@ -25,6 +25,14 @@
 
 All three use PowerShell and the same installation data. Run one at a time. Use a Java runtime compatible with your Minecraft version. Java 21 is typical for 1.21.1. Use **Stop server** and wait for shutdown before exiting.
 
+## 2.4.1
+
+- Every Minecraft release in the picker has a grass block. The dashboard bundles offline icons for headings, menus, management cards and live console groups. See [icon credits](ICONS.txt) for the artwork sources and licenses.
+- Search with Latin, Persian or Arabic digits. Exact versions appear first. Press Down then Enter to select the first match. The counter shows matching and total versions.
+- Fixed full-window pages at different interface scales. **Manage** now opens while the selected server is running. Stop and restart check the server instance again before acting.
+- **Import files or a folder** opens the existing content importer. **More server options** restores access to upgrade, automatic restart and other advanced tools.
+- The download log now includes Cancel. Cancelling prevents retrying the same transfer.
+
 ## RC17 changes
 
 - Server creation and management now use pages across the desktop window. The new flow highlights the server platform and Minecraft version, while management has illustrated actions for play, stop, restart, worlds, add-ons, files, performance, backups and care.

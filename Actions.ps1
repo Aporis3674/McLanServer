@@ -92,6 +92,7 @@ try {
         'worlds' {Open-WM $dir}
         'recovery' {Open-Recovery $dir}
         'files' {Open-Files $dir}
+        'import' {Guard-World $dir; $script:PackCandidates=@(); Import-FromPath $dir $cfg}
         'offline' {Player-Archive $dir}
         'workshop' {Open-Workshop $dir $cfg $kind}
         'extensions' {

@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Minecraft Java LAN Server Launcher v2.4.0-rc17
+# Minecraft Java LAN Server Launcher v2.4.1
 # Dual support: PowerShell 5.1 (Windows PowerShell) and 7+ (Core)
 # Complete rebuild: all Phase 1-8 fixes integrated.
 #   - Bug fixes (Forge installer, Download leak, Ctrl+C, client-mod, restore rollback)
@@ -75,7 +75,7 @@ Get-ChildItem $TmpDir -Recurse -Force -ErrorAction SilentlyContinue |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 # ================================================================ CONSTANTS
-$UA = 'mc-lan-launcher/2.4.0-rc17'
+$UA = 'mc-lan-launcher/2.4.1'
 $MR = 'https://api.modrinth.com/v2'
 $CF = 'https://api.curseforge.com/v1'
 $SPIGET = 'https://api.spiget.org/v2'
@@ -93,7 +93,7 @@ $script:Java  = $null
 $script:PackCandidates = @()
 $script:LastExit = -1
 
-$SCRIPT_VERSION = '2.4.0-rc17'
+$SCRIPT_VERSION = '2.4.1'
 $IsPS7 = $PSVersionTable.PSVersion.Major -ge 7
 $Config = @{
     LogMaxBytes       = 5MB
@@ -753,11 +753,12 @@ if (-not $script:HttpClient) {
 }
 
 function Download($url, $dest) {
-    if ($Bridge) { $Bridge.progress=0 }
     Write-Host (Hide-Private "$url") -ForegroundColor DarkGray
     $ProgressPreference='Continue'; $attempt=0
     $lastErr = $null
     while ($attempt -lt $Config.DownloadRetries) {
+        if ($Bridge -and $Bridge.cancel) { throw 'User cancelled' }
+        if ($Bridge) { $Bridge.progress=0 }
         $attempt++
         $request = $null; $resp = $null; $in = $null; $out = $null
         try {
@@ -825,6 +826,7 @@ function Download($url, $dest) {
             return
         } catch {
             $lastErr = $_.Exception.Message
+            if ($Bridge -and $Bridge.cancel) { $lastErr='User cancelled'; break }
             if ($lastErr -match 'client error, no retry|User cancelled') { break }
             if ($attempt -lt $Config.DownloadRetries) {
                 $delay = [math]::Pow(2, $attempt - 1) * 0.5
@@ -1042,8 +1044,21 @@ function Ask($prompt, $default) {
     if ([string]::IsNullOrWhiteSpace($r)) { return $default } else { return $r.Trim() }
 }
 
+function Get-MenuSymbol([string]$label) {
+    switch -Regex ($label) {
+        '^(<<|Back|Cancel)' {return '←'}
+        'Minecraft|World|Vanilla|^\d+\.\d+' {return '◈'}
+        'Restore|Backup|Recover' {return '↺'}
+        'Settings|Tools|Config|Preferences' {return '⚙'}
+        'Mods|Packs|Plugins|Content' {return '▣'}
+        'Start|Launch|Play server' {return '▶'}
+        'Delete|Stop|Remove' {return '■'}
+        default {return '◆'}
+    }
+}
+
 function Menu-Plain($title, $items) {
-    Write-Host ("`n  ◆  "+$title) -ForegroundColor $script:terminalAccent
+    Write-Host ("`n  "+$title) -ForegroundColor $script:terminalAccent
     for ($i=0; $i -lt $items.Count; $i++) {
         Write-Host ('  {0,2}  ' -f ($i+1)) -NoNewline -ForegroundColor $script:terminalAccent
         Write-Host $items[$i]
@@ -1076,8 +1091,8 @@ function Format-MenuRow([string]$label,[int]$width){
 }
 
 function Menu($title, $items, $start = 0) {
-    $title = Local-Label $title
-    $items = @($items | ForEach-Object { (Local-Label "$_") -replace '\x1b\[[0-9;]*[a-zA-Z]','' })
+    $title = (Get-MenuSymbol $title)+'  '+(Local-Label $title)
+    $items = @($items | ForEach-Object { (Get-MenuSymbol "$_")+'  '+(Local-Label "$_") -replace '\x1b\[[0-9;]*[a-zA-Z]','' })
     if(!$items.Count){ return -1 }
     if (!(Test-Interactive) -or [Console]::WindowWidth -lt 38 -or [Console]::WindowHeight -lt 12) { return (Menu-Plain $title $items) }
     $sel=[Math]::Min([Math]::Max([int]$start,0),$items.Count-1)
@@ -1102,7 +1117,7 @@ function Menu($title, $items, $start = 0) {
             if($sel -lt $off){$off=$sel}elseif($sel -ge $off+$page){$off=$sel-$page+1}
             [Console]::SetCursorPosition(2,$top)
             $counter=('{0} / {1}' -f ($sel+1),$items.Count)
-            Write-Host ((Format-MenuRow ('◆  '+$title) ($w-$counter.Length))+$counter) -ForegroundColor $script:terminalAccent -NoNewline
+            Write-Host ((Format-MenuRow $title ($w-$counter.Length))+$counter) -ForegroundColor $script:terminalAccent -NoNewline
             for($r=0;$r -lt $page;$r++){
                 $idx=$off+$r
                 $active=$idx -eq $sel

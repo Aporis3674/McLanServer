@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Text.RegularExpressions;
 using System.Reflection;
 [assembly:AssemblyTitle("McLanServer Desktop")]
-[assembly:AssemblyVersion("2.4.0.17")]
+[assembly:AssemblyVersion("2.4.1.0")]
 sealed class Desktop:Form {
  [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
  static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);

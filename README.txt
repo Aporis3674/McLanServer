@@ -1,4 +1,4 @@
-McLanServer 2.4.0 RC17 | Windows
+McLanServer 2.4.1 | Windows
 
 Keep locales.json and the launcher files together when extracting the ZIP.
 Open the palette in Chrome or Desktop to adjust theme, accent, scale,
@@ -335,7 +335,7 @@ unrecognized requirements and possible bundled dependencies are warnings.
 Runtime mixins and undeclared interactions still require testing.
 
 Desktop recovery (RC16)
-If WebView2 exits, wait a few seconds or run McLanServer.exe again from the same directory and Windows account. Keep the PowerShell dashboard and Java running. Recovery requires the RC17 dashboard and EXE together.
+If WebView2 exits, wait a few seconds or run McLanServer.exe again from the same directory and Windows account. Keep the PowerShell dashboard and Java running. Recovery requires the 2.4.1 dashboard and EXE together.
 \nWebView2 stays closed after End Task until you click the recovery message or reopen the EXE. Minimize for four seconds to request suspension. Chromium uses multiple helper processes even for one window.\n
 RC17 interface
 New server and server management use full-window pages. The server picker is followed by the Minecraft version. Use Import server folder to copy an existing server into the library. Download progress has Cancel download. The splash uses app-icon.png; keep this file beside McLanServer.exe.

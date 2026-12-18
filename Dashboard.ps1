@@ -234,7 +234,7 @@ function Handle-Request($req,$role) {
         }
         'pause' { if ($null -ne $ui.progress) { $ui.pause=!$ui.pause } }
         'cancel' {
-            if(!$ui.busy -or !$ui.progress -and $ui.progress -ne 0){throw 'No active download.'}
+            if(!$ui.busy -or $null -eq $ui.progress){throw 'No active download.'}
             $ui.pause=$false;$ui.cancel=$true
         }
         'restart' {
@@ -280,7 +280,10 @@ function Handle-Request($req,$role) {
             if (!$ui.running -or $ui.stop -or !$ui.instance -or $req.instance -cne $ui.instance) {throw 'Server stopped or changed. Reopen the console.'}
             $ui.tickProbe=!$ui.tickProbe
         }
-        'stop' { if ($ui.running) { $ui.stop=$true } }
+        'stop' {
+            if(!$ui.running -or $ui.stop -or !$ui.instance -or $req.instance -cne $ui.instance){throw 'Server stopped or changed.'}
+            $ui.stop=$true
+        }
         'quit' { if ($ui.busy) {throw 'Finish the active task before closing.'}; $script:closing=$true }
         'refresh' {}
         'state' {}
@@ -361,7 +364,7 @@ $nextScan=Get-Date
 $pending=@()
 try {
     $url="$origin/#$secret"
-    Write-Host "McLanServer 2.4 RC17 | Keep this window open. Use Exit in the dashboard."
+    Write-Host "McLanServer 2.4.1 | Keep this window open. Use Exit in the dashboard."
     if($sessionFile){
         $record=@{process=$PID;start=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString();url=$url;proof=$desktopProof} | ConvertTo-Json -Compress
         $encrypted=ConvertFrom-SecureString (ConvertTo-SecureString $record -AsPlainText -Force)
